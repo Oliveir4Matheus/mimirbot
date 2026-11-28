@@ -57,7 +57,6 @@ beforeEach(() => {
       onIntent: () => () => {},
       onVisibility: () => () => {},
       sendThread: () => {},
-      sendThreadPatch: () => {},
       notice: () => {},
     },
   };
