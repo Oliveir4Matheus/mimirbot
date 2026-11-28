@@ -41,6 +41,7 @@ describe("static HUD page headers", () => {
     expect(HUD_CSP).toContain("script-src 'self'");
     expect(HUD_CSP).not.toContain("unsafe-eval");
     expect(HUD_CSP).toContain("frame-ancestors 'none'");
+    expect(HUD_CSP).toContain("img-src 'self' data: blob: https:");
 
     const app = response();
     expect(serveStatic(app as never, "/", dir)).toBe(true);
