@@ -1,0 +1,332 @@
+import type { NotificationLogEntry, NotifyKind } from "./notification";
+import type { BotActivity, ModelSelection } from "./wire";
+
+/**
+ * The Bot HUD contract: the projection the main renderer publishes, the
+ * intents the HUD sends back, and the defaults the beta ships without a
+ * settings screen.
+ */
+export const HUD_VERSION = 1;
+/** The rail shows six bots; the rest open from the "+N" group. */
+export const HUD_BOT_LIMIT = 6;
+export const HUD_SNAPSHOT_MAX_BYTES = 512 * 1024;
+export const HUD_NOTIFICATION_LIMIT = 120;
+export const HUD_CONVERSATION_MESSAGES = 20;
+export const HUD_DEFAULT_ACCELERATOR = "CommandOrControl+Alt+M";
+export const HUD_CAPTURE_ACCELERATOR = "CommandOrControl+Alt+H";
+export const HUD_SHORTCUT_FALLBACK = "CommandOrControl+Alt+B";
+/** The compact conversation takes 60% of the display's work area. */
+export const HUD_CONVERSATION_HEIGHT_RATIO = 0.6;
+export const HUD_MIN_CAPTURE_PX = 24;
+
+/** No settings screen in the beta, so every field has the one value the spec approved. */
+export interface HudPrefs {
+  enabled: boolean;
+  monitor: "primary";
+  edge: "right";
+  botLimit: number;
+  notifySurface: "hud";
+}
+
+export const HUD_PREFS: HudPrefs = {
+  enabled: true,
+  monitor: "primary",
+  edge: "right",
+  botLimit: HUD_BOT_LIMIT,
+  notifySurface: "hud",
+};
+
+/** An engine the model picker may offer, without credentials or local folders. */
+export interface HudInstance {
+  instanceId: string;
+  driverKind: string;
+  displayName: string;
+  icon?: import("./provider-icon").ProviderIcon;
+  readOnly?: boolean;
+  trialCredit?: "active" | "used_up" | "ended";
+  managed?: { organizationId: string; organizationName: string };
+  policy?: { organizationName: string; reason: string };
+  snapshot: {
+    state: "available" | "unavailable";
+    reason?: string;
+    authenticated?: boolean;
+    chatgptPlan?: boolean;
+    freeFallback?: boolean;
+    authenticationUnavailableReason?: string;
+    account?: { email?: string; organization?: string; method?: "login" | "api-key" };
+    version?: string | null;
+    update?: { title: string; message: string; command: string };
+    billing?: "metered" | "subscription";
+    warning?: { title: string; message: string };
+  };
+  models: {
+    default: string;
+    options: Array<{ id: string; label: string; custom?: boolean; loaded?: boolean; provider?: string }>;
+  };
+  capabilities?: {
+    images?: boolean;
+    effortLevels?: readonly import("./wire").EffortLevel[];
+    modelVariants?: boolean;
+    queueing?: boolean;
+  };
+  access?: "subscription" | "custom" | "api";
+}
+
+export interface HudRunningThread {
+  threadId: string;
+  title: string;
+  activity?: BotActivity;
+  startedAt?: number;
+  /** The app's live activity label, already localized; absent when it has none. */
+  label?: string;
+}
+
+export interface HudBot {
+  id: string;
+  threadId: string;
+  name: string;
+  title: string;
+  color: import("./wire").MausColor;
+  mascotBody?: string | null;
+  avatarUrl?: string | null;
+  modelSelection: ModelSelection;
+  activity?: BotActivity;
+  busy?: boolean;
+  waitingForTeammates?: boolean;
+  unread: boolean;
+  unreadNotifications: number;
+  delivered: boolean;
+  pinned?: boolean;
+  running: HudRunningThread[];
+}
+
+export interface HudThreadRef {
+  threadId: string;
+  botId: string;
+  title: string;
+  modelSelection?: ModelSelection;
+  busy?: boolean;
+}
+
+export interface HudSnapshot {
+  v: 1;
+  seq: number;
+  at: number;
+  locale: string;
+  skin: string;
+  visible: boolean;
+  /** Whether the person may change shared settings; the picker hides "apply to bot" otherwise. */
+  authority: boolean | null;
+  prefs: HudPrefs;
+  bots: HudBot[];
+  /** Newest first, the same order the app's feed keeps. */
+  notifications: NotificationLogEntry[];
+  threads: Record<string, HudThreadRef>;
+  instances: HudInstance[];
+}
+
+export interface HudMessageAuthor {
+  botId: string;
+  name: string;
+  color?: string;
+}
+
+export interface HudMessageAttachment {
+  kind: "image" | "file";
+  path: string;
+  name: string;
+  mime?: string;
+}
+
+export interface HudMessage {
+  id: string;
+  role: "bot" | "user";
+  kind: string;
+  text?: string;
+  at: number;
+  tool?: { name: string; ok?: boolean; summary?: string };
+  from?: HudMessageAuthor;
+  attachments?: HudMessageAttachment[];
+  png?: string;
+  mime?: string;
+}
+
+export interface HudThreadTail {
+  threadId: string;
+  botId: string;
+  title: string;
+  messages: HudMessage[];
+  hasMore: boolean;
+  at: number;
+}
+
+export interface HudReplyAttachment {
+  name: string;
+  mime: string;
+  size: number;
+  /** A `data:` URL; the main renderer uploads it through the existing attachment pipeline. */
+  dataUrl?: string;
+  /** An already-uploaded app attachment path, reused when the draft came from the app. */
+  path?: string;
+}
+
+export type HudIntent =
+  | { type: "open-thread"; botId: string; threadId: string; workflowRunId?: string }
+  | { type: "open-app"; botId?: string; threadId?: string; workflowRunId?: string }
+  | { type: "read"; ids: string[] }
+  | { type: "read-thread"; threadId: string }
+  | { type: "watch-thread"; botId: string; threadId: string; limit?: number }
+  | { type: "unwatch-thread"; threadId: string }
+  | { type: "reply"; botId: string; threadId: string; text: string; attachments: HudReplyAttachment[]; sendId: string }
+  | { type: "interrupt"; botId: string; threadId: string }
+  | { type: "set-model"; botId: string; threadId?: string; selection: ModelSelection; updateBotDefault: boolean }
+  | { type: "toggle"; visible?: boolean }
+  | { type: "capture"; mode: "area" | "screen" }
+  | { type: "cancel-capture" }
+  | { type: "refresh" };
+
+export interface HudCaptureResult {
+  dataUrl: string;
+  width: number;
+  height: number;
+  displayName: string;
+  mode: "area" | "screen";
+  /** Wayland portals may only offer a whole screen; the HUD then crops locally. */
+  fellBackToFullScreen?: boolean;
+}
+
+const NEEDS_KINDS: ReadonlySet<NotifyKind> = new Set(["incident", "approval", "question", "sign-in", "turn-failed", "routine-failed", "workflow-waiting"]);
+const DELIVERED_KINDS: ReadonlySet<NotifyKind> = new Set(["done", "delegation-settled", "wait", "mention", "routine-deferred", "brief"]);
+
+export function hudBotUnread(entries: readonly NotificationLogEntry[], botId: string): number {
+  let count = 0;
+  for (const entry of entries) if (entry.botId === botId && !entry.read) count += 1;
+  return count;
+}
+
+/** The rail's dependency order: incident, approval, question, delivery, working, idle; unread first within a rank. */
+export function hudBotRank(bot: HudBot, entries: readonly NotificationLogEntry[]): number {
+  const unread = entries.filter((entry) => entry.botId === bot.id && !entry.read);
+  if (unread.some((entry) => entry.kind === "incident")) return 0;
+  if (unread.some((entry) => entry.kind === "approval")) return 1;
+  if (unread.some((entry) => entry.kind === "question" || entry.kind === "sign-in")) return 2;
+  if (unread.length > 0 || bot.delivered) return 3;
+  if (bot.busy || bot.activity === "working") return 4;
+  return 5;
+}
+
+export function hudBotStatus(bot: HudBot, entries: readonly NotificationLogEntry[]): "needs" | "working" | "delivered" | "idle" {
+  const rank = hudBotRank(bot, entries);
+  if (rank <= 2) return "needs";
+  if (rank === 4) return "working";
+  if (rank === 3) return "delivered";
+  return "idle";
+}
+
+export function sortHudBots(bots: readonly HudBot[], entries: readonly NotificationLogEntry[]): HudBot[] {
+  return [...bots].sort((a, b) => {
+    if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+    const rank = hudBotRank(a, entries) - hudBotRank(b, entries);
+    if (rank !== 0) return rank;
+    const unread = (b.unreadNotifications > 0 ? 1 : 0) - (a.unreadNotifications > 0 ? 1 : 0);
+    if (unread !== 0) return unread;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+/** Six on the rail; the rest collapse into "+N" and open the full list. */
+export function hudRailBots(sorted: readonly HudBot[], limit = HUD_BOT_LIMIT): { shown: HudBot[]; hidden: HudBot[] } {
+  const capped = Math.max(0, Math.floor(limit));
+  return { shown: sorted.slice(0, capped), hidden: sorted.slice(capped) };
+}
+
+/** The lists always read oldest first; urgency never reorders them. */
+export function hudNotificationOrder(entries: readonly NotificationLogEntry[]): NotificationLogEntry[] {
+  return [...entries].sort((a, b) => a.at - b.at);
+}
+
+/** The conversations a notification may open, one per thread, newest activity first. */
+export function hudNotificationThreads(
+  entries: readonly NotificationLogEntry[],
+  threads: Readonly<Record<string, HudThreadRef>>,
+  botId: string,
+): HudThreadRef[] {
+  const seen = new Map<string, HudThreadRef>();
+  for (const entry of entries) {
+    if (entry.botId !== botId || seen.has(entry.threadId)) continue;
+    const known = threads[entry.threadId];
+    seen.set(entry.threadId, known ?? { threadId: entry.threadId, botId: entry.botId, title: entry.title });
+  }
+  return [...seen.values()];
+}
+
+export function hudDelivered(bot: HudBot, entries: readonly NotificationLogEntry[]): boolean {
+  return entries.some((entry) => entry.botId === bot.id && !entry.read && DELIVERED_KINDS.has(entry.kind));
+}
+
+export function hudNeedsYou(entry: Pick<NotificationLogEntry, "kind">): boolean {
+  return NEEDS_KINDS.has(entry.kind);
+}
+
+export function isHudIntent(value: unknown): value is HudIntent {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  switch (candidate.type) {
+    case "open-thread":
+      return typeof candidate.botId === "string" && typeof candidate.threadId === "string" &&
+        (candidate.workflowRunId === undefined || typeof candidate.workflowRunId === "string");
+    case "open-app":
+      return (candidate.botId === undefined || typeof candidate.botId === "string") &&
+        (candidate.threadId === undefined || typeof candidate.threadId === "string") &&
+        (candidate.workflowRunId === undefined || typeof candidate.workflowRunId === "string");
+    case "read":
+      return Array.isArray(candidate.ids) && candidate.ids.every((id) => typeof id === "string");
+    case "read-thread":
+      return typeof candidate.threadId === "string";
+    case "watch-thread":
+      return typeof candidate.botId === "string" && typeof candidate.threadId === "string" &&
+        (candidate.limit === undefined || typeof candidate.limit === "number");
+    case "unwatch-thread":
+      return typeof candidate.threadId === "string";
+    case "reply":
+      return typeof candidate.botId === "string" && typeof candidate.threadId === "string" &&
+        typeof candidate.text === "string" && typeof candidate.sendId === "string" && Array.isArray(candidate.attachments);
+    case "interrupt":
+      return typeof candidate.botId === "string" && typeof candidate.threadId === "string";
+    case "set-model":
+      return typeof candidate.botId === "string" && typeof candidate.selection === "object" &&
+        candidate.selection !== null && typeof candidate.updateBotDefault === "boolean";
+    case "toggle":
+      return candidate.visible === undefined || typeof candidate.visible === "boolean";
+    case "capture":
+      return candidate.mode === "area" || candidate.mode === "screen";
+    case "cancel-capture":
+    case "refresh":
+      return true;
+    default:
+      return false;
+  }
+}
+
+/** Drops whatever the HUD does not need before the snapshot crosses IPC. */
+export function hudSnapshotWithinBudget(snapshot: HudSnapshot): HudSnapshot {
+  let next = snapshot;
+  const tooBig = () => new TextEncoder().encode(JSON.stringify(next)).byteLength > HUD_SNAPSHOT_MAX_BYTES;
+  if (!tooBig()) return next;
+  next = { ...next, notifications: next.notifications.slice(0, 60) };
+  if (!tooBig()) return next;
+  next = {
+    ...next,
+    instances: next.instances.map((instance) => ({
+      ...instance,
+      models: { ...instance.models, options: instance.models.options.slice(0, 24) },
+    })),
+    notifications: next.notifications.map((entry) => ({
+      ...entry,
+      body: entry.body.slice(0, 200),
+      title: entry.title.slice(0, 200),
+    })),
+  };
+  if (!tooBig()) return next;
+  return { ...next, notifications: [] };
+}

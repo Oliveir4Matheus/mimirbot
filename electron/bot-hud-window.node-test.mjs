@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createBotHudWindow } from "./bot-hud-window.mjs";
+
+function harness({ platform = "linux", displays } = {}) {
+  const sent = [];
+  const listeners = new Map();
+  class FakeWindow {
+    constructor(options) {
+      this.options = options;
+      this.webContents = {
+        send: (channel, payload) => sent.push([channel, payload]),
+        on: () => {},
+        setWindowOpenHandler: () => {},
+      };
+      this.closed = false;
+      this.destroyed = false;
+      this.shown = 0;
+      this.hidden = 0;
+      this.ignored = [];
+      this.bounds = options;
+      FakeWindow.last = this;
+    }
+    on(event, handler) { listeners.set(event, handler); }
+    loadURL(url) { this.url = url; return Promise.resolve(); }
+    setAlwaysOnTop() {}
+    setVisibleOnAllWorkspaces() {}
+    setSkipTaskbar() {}
+    setBounds(bounds) { this.bounds = bounds; }
+    show() { this.shown += 1; listeners.get("show")?.(); }
+    showInactive() { this.shown += 1; listeners.get("show")?.(); }
+    focus() { this.focused = true; }
+    hide() { this.hidden += 1; listeners.get("hide")?.(); }
+    setIgnoreMouseEvents(ignore, options) { this.ignored.push([ignore, options]); }
+    isDestroyed() { return this.destroyed; }
+    destroy() { this.destroyed = true; listeners.get("closed")?.(); }
+  }
+  const area = { x: 0, y: 0, width: 1920, height: 1080 };
+  const screen = {
+    getAllDisplays: () => displays ?? [{ id: 1, workArea: area }],
+    getPrimaryDisplay: () => (displays ?? [{ id: 1, workArea: area }])[0],
+  };
+  const hud = createBotHudWindow({
+    BrowserWindow: FakeWindow,
+    screen,
+    rendererOrigin: "http://127.0.0.1:8799",
+    preloadPath: "/tmp/preload-hud.cjs",
+    platform,
+  });
+  return { hud, FakeWindow, sent, listeners };
+}
+
+test("creating the HUD uses the frameless, transparent, always-on-top flags", () => {
+  const { hud, FakeWindow } = harness();
+  hud.ensure();
+  const options = FakeWindow.last.options;
+  assert.equal(options.frame, false);
+  assert.equal(options.transparent, true);
+  assert.equal(options.skipTaskbar, true);
+  assert.equal(options.resizable, false);
+  assert.equal(options.alwaysOnTop, true);
+  assert.equal(options.webPreferences.contextIsolation, true);
+  assert.equal(options.webPreferences.sandbox, true);
+  assert.equal(options.webPreferences.nodeIntegration, false);
+  assert.equal(FakeWindow.last.url, "http://127.0.0.1:8799/hud.html");
+});
+
+test("the window is shown without focus until a shortcut or click asks for it", () => {
+  const { hud, FakeWindow } = harness();
+  hud.show();
+  assert.equal(FakeWindow.last.shown, 1);
+  assert.equal(FakeWindow.last.focused, undefined);
+  assert.equal(hud.isVisible(), true);
+  hud.toggle();
+  assert.equal(hud.isVisible(), false);
+  hud.toggle(true);
+  assert.equal(hud.isVisible(), true);
+  assert.equal(FakeWindow.last.focused, true);
+});
+
+test("surfaces resize tight bounds and the snapshot reaches the page", () => {
+  const { hud, FakeWindow, sent } = harness();
+  hud.show();
+  hud.setSurfaces({ conversation: true });
+  assert.equal(FakeWindow.last.bounds.width, 64 + 420);
+  assert.equal(FakeWindow.last.bounds.y, 1080 - FakeWindow.last.bounds.height - 8);
+  hud.publish({ v: 1, seq: 1 });
+  assert.deepEqual(sent.at(-1), ["hud:state", { v: 1, seq: 1 }]);
+});
+
+test("click-through is only attempted where Electron forwards mouse moves", () => {
+  const linux = harness();
+  linux.hud.show();
+  linux.hud.setClickThrough(true);
+  assert.deepEqual(linux.FakeWindow.last.ignored, []);
+  const win = harness({ platform: "win32" });
+  win.hud.show();
+  win.hud.setClickThrough(true);
+  assert.deepEqual(win.FakeWindow.last.ignored, [[true, { forward: true }]]);
+});
+
+test("suppression hides and restores only the reason that hid it", () => {
+  const { hud } = harness();
+  hud.show();
+  hud.suppress("lock");
+  assert.equal(hud.isVisible(), false);
+  hud.suppress("capture");
+  hud.restore("capture");
+  assert.equal(hud.isVisible(), false);
+  hud.restore("lock");
+  assert.equal(hud.isVisible(), true);
+});
+
+test("an empty display set still yields valid geometry", () => {
+  const { hud } = harness({ displays: [] });
+  const bounds = hud.bounds();
+  assert.ok(bounds.width > 0 && bounds.height > 0);
+});
