@@ -32,12 +32,16 @@ export function HudConversation({
   onOpenApp,
   onIntent,
   onCapture,
+  captureAvailable = true,
+  captureReason,
   onNotice,
 }: {
   bot: HudBot;
   threadId: string;
   snapshot: HudSnapshot;
   tail: HudThreadTail | null;
+  captureAvailable?: boolean;
+  captureReason?: string;
   capture: HudCaptureResult | null;
   onCaptureUsed: () => void;
   onClose: () => void;
@@ -240,9 +244,10 @@ export function HudConversation({
           <button
             type="button"
             onClick={onCapture}
+            disabled={!captureAvailable}
             aria-label={t("hud.composer.capture")}
-            title={t("hud.composer.capture")}
-            className="grid size-8 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            title={captureAvailable ? t("hud.composer.capture") : captureReason}
+            className="grid size-8 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
           >
             <Camera size={16} />
           </button>

@@ -111,6 +111,17 @@ function desktopCapabilities({
     screenPreview.reasonCode =
       hostPlatform === "linux" ? "headless-session" : "unsupported-platform";
   }
+  const botHud = {
+    available: !remote && hostPlatform !== "darwin" && hostSession !== "headless",
+    session: hostSession,
+    edgePinned: hostPlatform === "win32" || hostSession === "x11",
+    capture:
+      hostPlatform === "win32" || hostSession === "x11"
+        ? "direct"
+        : hostSession === "wayland"
+          ? "portal"
+          : "none",
+  };
   const dictation = {
     available: isMac,
     engine: isMac ? "apple-speech" : "none",
@@ -162,6 +173,7 @@ function desktopCapabilities({
   if (remote) {
     const unavailable = { reasonCode: "remote-server" };
     Object.assign(screenPreview, { available: false, interaction: "none" }, unavailable);
+    Object.assign(botHud, { available: false, edgePinned: false, capture: "none" }, unavailable);
     Object.assign(dictation, { available: false, engine: "none", onDevice: false }, unavailable);
     Object.assign(localComputer, {
       available: false,
@@ -197,6 +209,7 @@ function desktopCapabilities({
     windowChrome:
       isMac ? "mac-inset" : hostPlatform === "win32" ? "win-caption" : "native",
     screenPreview,
+    botHud,
     dictation,
     localComputer,
   };

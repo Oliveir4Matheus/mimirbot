@@ -3,7 +3,7 @@ import { cn } from "@/lib/cn";
 import type { HudSnapshot } from "../../shared/bot-hud";
 import type { NotificationLogEntry } from "../../shared/notification";
 import { BotAvatar } from "@/components/Avatar";
-import { KIND_LOOK } from "@/components/NotificationsPanel";
+import { KIND_LOOK } from "@/components/notification-kind-look";
 import { hudAvatarBot, hudTime } from "./hud-format";
 
 export function HudNotificationList({

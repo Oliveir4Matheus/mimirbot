@@ -7185,8 +7185,15 @@
   "hud.settings.notificationsHint": "Som e banners seguem as configurações de notificações do app.",
   "hud.settings.mute": "Silenciar o HUD",
   "hud.settings.muteHint": "Continuar acumulando badges sem o pulso de nova notificação.",
-  "hud.settings.openNotifications": "Abrir configurações de notificações",
+  "hud.settings.openNotifications": "As configurações de notificação ficam em Aparência",
   "hud.settings.reset": "Restaurar padrões",
   "hud.settings.resetDone": "Configurações do HUD restauradas.",
-  "hud.settings.monitor.missing": "Monitor indisponível"
+  "hud.settings.monitor.missing": "Monitor indisponível",
+  "hud.error.conversationLoad": "Não foi possível carregar a conversa.",
+  "hud.error.attachmentUpload": "Não foi possível enviar o anexo.",
+  "hud.error.modelBusy": "Espere o turno em execução terminar para trocar o modelo.",
+  "hud.conversation.loading": "Carregando conversa…",
+  "hud.wayland.edge": "No Wayland, o compositor decide onde o HUD fica; a borda e o sempre no topo são best effort.",
+  "hud.capture.reason.headless": "A captura de tela precisa de uma sessão de desktop ativa.",
+  "hud.capture.reason.unsupported": "A captura de tela não é suportada nesta plataforma."
 }

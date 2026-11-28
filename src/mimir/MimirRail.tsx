@@ -98,7 +98,8 @@ function NotificationsButton() {
   );
 }
 
-function Glyph({ children, strokeWidth = 1.65 }: { children: ReactNode; strokeWidth?: number }) {  return (
+function Glyph({ children, strokeWidth = 1.65 }: { children: ReactNode; strokeWidth?: number }) {
+  return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {children}
     </svg>

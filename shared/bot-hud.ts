@@ -16,9 +16,6 @@ export const HUD_NOTIFICATION_LIMIT = 120;
 export const HUD_CONVERSATION_MESSAGES = 20;
 export const HUD_DEFAULT_ACCELERATOR = "CommandOrControl+Alt+M";
 export const HUD_CAPTURE_ACCELERATOR = "CommandOrControl+Alt+H";
-export const HUD_SHORTCUT_FALLBACK = "CommandOrControl+Alt+B";
-/** The compact conversation takes 60% of the display's work area. */
-export const HUD_CONVERSATION_HEIGHT_RATIO = 0.6;
 export const HUD_MIN_CAPTURE_PX = 24;
 
 export type HudMonitor = "primary" | "follow" | `display:${number}`;
@@ -59,6 +56,21 @@ export interface HudPrefsResult {
   prefs: HudPrefs;
   shortcut: { ok: boolean; accelerator: string | null; fallbackUsed: boolean; reason: string | null } | null;
   error?: "shortcut-conflict" | "invalid";
+}
+
+export type HudSession = "x11" | "wayland" | "headless" | "unknown" | "other";
+
+export interface HudPlatform {
+  os: "linux" | "win32" | "darwin" | "other";
+  session: HudSession;
+  /** False on Wayland: the compositor may ignore the edge and always-on-top hints. */
+  edgePinned: boolean;
+}
+
+export interface HudCaptureAvailability {
+  available: boolean;
+  wayland: boolean;
+  reason?: "headless" | "unsupported" | "permission";
 }
 
 export function hudBotLimit(value: unknown, fallback = HUD_BOT_LIMIT): number {
@@ -162,6 +174,8 @@ export interface HudSnapshot {
   notifications: NotificationLogEntry[];
   threads: Record<string, HudThreadRef>;
   instances: HudInstance[];
+  platform: HudPlatform;
+  capture: HudCaptureAvailability;
 }
 
 export interface HudMessageAuthor {
@@ -234,7 +248,6 @@ export interface HudCaptureResult {
   fellBackToFullScreen?: boolean;
 }
 
-const NEEDS_KINDS: ReadonlySet<NotifyKind> = new Set(["incident", "approval", "question", "sign-in", "turn-failed", "routine-failed", "workflow-waiting"]);
 const DELIVERED_KINDS: ReadonlySet<NotifyKind> = new Set(["done", "delegation-settled", "wait", "mention", "routine-deferred", "brief"]);
 
 export function hudBotUnread(entries: readonly NotificationLogEntry[], botId: string): number {
@@ -301,10 +314,6 @@ export function hudNotificationThreads(
 
 export function hudDelivered(bot: HudBot, entries: readonly NotificationLogEntry[]): boolean {
   return entries.some((entry) => entry.botId === bot.id && !entry.read && DELIVERED_KINDS.has(entry.kind));
-}
-
-export function hudNeedsYou(entry: Pick<NotificationLogEntry, "kind">): boolean {
-  return NEEDS_KINDS.has(entry.kind);
 }
 
 export function isHudIntent(value: unknown): value is HudIntent {

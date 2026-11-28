@@ -5,7 +5,7 @@ import { hudBotStatusOf, hudAvatarBot, hudInstanceList, hudModelLabel, hudStatus
 import { BotAvatar } from "@/components/Avatar";
 import { BotModelBadge } from "@/components/BotModelBadge";
 import { InstanceProviderMark } from "@/components/ProviderIcons";
-import { KIND_LOOK } from "@/components/NotificationsPanel";
+import { KIND_LOOK } from "@/components/notification-kind-look";
 
 export function HudHoverPreview({
   bot,

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { Action, AppState, Message } from "@/state/store";
 import { api } from "@/state/api";
@@ -6,10 +6,10 @@ import { openNotificationTarget } from "@/state/thread-navigation";
 import { postNotificationRead } from "@/components/NotificationsPanel";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { activeLocale } from "@/lib/i18n";
+import { activeLocale, t } from "@/lib/i18n";
 import { readSkin } from "@/lib/skins";
 import { imageAttachmentFromFile, composeMessage, type Attachment } from "@/lib/composer-attachments";
-import type { HudMessage, HudPrefs, HudReplyAttachment, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
+import type { HudCaptureAvailability, HudMessage, HudPlatform, HudPrefs, HudReplyAttachment, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
 import { HUD_CONVERSATION_MESSAGES, HUD_PREFS, hudSnapshotWithinBudget, isHudIntent } from "../../shared/bot-hud";
 import { buildHudSnapshot } from "./snapshot";
 
@@ -38,7 +38,8 @@ function toHudMessage(message: Message): HudMessage {
         ...(message.tool.summary ? { summary: message.tool.summary.slice(0, 400) } : {}),
       },
     } : {}),
-    ...(message.from ? { from: { botId: message.from.botId, name: message.from.name, color: message.from.color } } : {}),    ...(attachments.length ? { attachments } : {}),
+    ...(message.from ? { from: { botId: message.from.botId, name: message.from.name, color: message.from.color } } : {}),
+    ...(attachments.length ? { attachments } : {}),
     ...(message.png ? { png: message.png } : {}),
     ...(message.mime ? { mime: message.mime } : {}),
   };
@@ -83,6 +84,9 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   const authority = useOwnerOrAdmin();
   const [visible, setVisible] = useState(() => bridge?.visible() === true);
   const [prefs, setPrefs] = useState<HudPrefs>(HUD_PREFS);
+  const [platform, setPlatform] = useState<HudPlatform>({ os: "linux", session: "x11", edgePinned: true });
+  const [capture, setCapture] = useState<HudCaptureAvailability>({ available: true, wayland: false });
+  const [watched, setWatched] = useState<{ botId: string; threadId: string } | null>(null);
   const stateRef = useRef(state);
   const visibleRef = useRef(visible);
   const authorityRef = useRef(authority);
@@ -108,13 +112,15 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       locale: activeLocale(),
       skin: readSkin(),
       prefs,
+      platform,
+      capture,
     });
     try {
       bridge.publish(hudSnapshotWithinBudget(snapshot));
     } catch {
       // The HUD is a projection: an IPC failure never breaks the app.
     }
-  }, [bridge, prefs]);
+  }, [bridge, prefs, platform, capture]);
 
   useEffect(() => {
     if (!bridge || !visible) return;
@@ -124,7 +130,22 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;
     };
-  }, [bridge, publish, state, visible, authority, showThreads, prefs]);
+  }, [bridge, publish, state, visible, authority, showThreads, prefs, platform, capture]);
+
+  useEffect(() => {
+    if (!bridge) return;
+    void window.ogb?.getCapabilities?.().then((capabilities) => {
+      const session = capabilities.host.session;
+      const os = capabilities.host.platform === "other" ? "other" : capabilities.host.platform;
+      const captureAvailable = os === "win32" || (os === "linux" && session !== "headless");
+      setPlatform({ os, session, edgePinned: os === "win32" || session === "x11" });
+      setCapture({
+        available: captureAvailable,
+        wayland: session === "wayland",
+        ...(captureAvailable ? {} : { reason: session === "headless" ? "headless" : "unsupported" }),
+      });
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!bridge) return;
@@ -167,10 +188,24 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
         at: Date.now(),
       };
       bridge.sendThread(tail);
-    } catch (error) {
-      bridge.notice?.({ kind: "error", message: error instanceof Error ? error.message : "The conversation could not be loaded." });
+    } catch {
+      bridge.notice?.({ kind: "error", message: t("hud.error.conversationLoad") });
     }
   }, [bridge]);
+
+  const tailSignal = useMemo(() => {
+    if (!watched) return "";
+    const bot = state.bots.find((candidate) => candidate.id === watched.botId);
+    const task = bot?.tasks?.find((candidate) => candidate.threadId === watched.threadId);
+    const last = state.notifications.find((entry) => entry.threadId === watched.threadId);
+    return [
+      last?.id ?? "",
+      task?.updatedAt ?? "",
+      task?.busy ? "1" : "0",
+      bot?.busy ? "1" : "0",
+      task?.activity ?? bot?.activity ?? "",
+    ].join(":");
+  }, [state, watched]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -210,10 +245,11 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
         }
         case "watch-thread":
           watchedRef.current = { botId: intent.botId, threadId: intent.threadId };
-          void loadTail(intent.botId, intent.threadId);
+          setWatched({ botId: intent.botId, threadId: intent.threadId });
           break;
         case "unwatch-thread":
           if (watchedRef.current?.threadId === intent.threadId) watchedRef.current = null;
+          setWatched((current) => (current?.threadId === intent.threadId ? null : current));
           threadSeqRef.current += 1;
           break;
         case "interrupt":
@@ -223,7 +259,7 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
           void (async () => {
             const attachments = await uploadReplyAttachments(intent.attachments, intent.sendId);
             if (attachments === null) {
-              bridge.notice?.({ kind: "error", message: "The attachment could not be uploaded." });
+              bridge.notice?.({ kind: "error", message: t("hud.error.attachmentUpload") });
               return;
             }
             const text = composeMessage(intent.text, attachments);
@@ -234,6 +270,15 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
           break;
         }
         case "set-model": {
+          const bot = stateRef.current.bots.find((candidate) => candidate.id === intent.botId);
+          const task = intent.threadId ? bot?.tasks?.find((candidate) => candidate.threadId === intent.threadId) : undefined;
+          const busy = intent.threadId
+            ? task?.busy ?? (bot?.threadId === intent.threadId ? bot?.busy === true : false)
+            : bot?.busy === true;
+          if (busy) {
+            bridge.notice?.({ kind: "error", message: t("hud.error.modelBusy") });
+            break;
+          }
           dispatch({
             type: "setModel",
             botId: intent.botId,
@@ -257,10 +302,12 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   }, [bridge, dispatch, loadTail, publish]);
 
   useEffect(() => {
-    const watched = watchedRef.current;
-    if (!bridge || !watched) return;
-    if (visible) void loadTail(watched.botId, watched.threadId);
-  }, [bridge, state, visible, loadTail]);
+    if (!bridge || !watched || !visible) return;
+    const timer = setTimeout(() => {
+      void loadTail(watched.botId, watched.threadId);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [bridge, watched, visible, tailSignal, loadTail]);
 
   const toggle = useCallback(async (next?: boolean) => {
     if (!bridge) return false;

@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { createBotHudWindow } from "./bot-hud-window.mjs";
 
-function harness({ platform = "linux", displays, monitor, mainBounds } = {}) {
+function harness({ platform = "linux", displays, monitor, mainBounds, session } = {}) {
   const sent = [];
   const listeners = new Map();
   class FakeWindow {
@@ -28,6 +28,7 @@ function harness({ platform = "linux", displays, monitor, mainBounds } = {}) {
     setVisibleOnAllWorkspaces() {}
     setSkipTaskbar() {}
     setBounds(bounds) { this.bounds = bounds; }
+    setSize(width, height) { this.size = { width, height }; }
     show() { this.shown += 1; listeners.get("show")?.(); }
     showInactive() { this.shown += 1; listeners.get("show")?.(); }
     focus() { this.focused = true; }
@@ -51,6 +52,7 @@ function harness({ platform = "linux", displays, monitor, mainBounds } = {}) {
     platform,
     monitor,
     mainBounds,
+    session,
   });
   return { hud, FakeWindow, sent, listeners };
 }
@@ -120,6 +122,15 @@ test("an empty display set still yields valid geometry", () => {
   const { hud } = harness({ displays: [] });
   const bounds = hud.bounds();
   assert.ok(bounds.width > 0 && bounds.height > 0);
+});
+
+test("Wayland keeps the panel size and leaves placement to the compositor", () => {
+  const { hud, FakeWindow } = harness({ session: "wayland" });
+  hud.show();
+  const before = { ...FakeWindow.last.bounds };
+  hud.setSurfaces({ conversation: true });
+  assert.deepEqual(FakeWindow.last.bounds, before);
+  assert.deepEqual(FakeWindow.last.size, { width: 64 + 420, height: Math.round(1080 * 0.6) });
 });
 
 test("the monitor preference chooses a display, follows the app window, or falls back", () => {

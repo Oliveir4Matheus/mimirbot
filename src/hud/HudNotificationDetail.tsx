@@ -5,7 +5,7 @@ import { t } from "@/lib/i18n";
 import type { HudSnapshot } from "../../shared/bot-hud";
 import type { NotificationLogEntry } from "../../shared/notification";
 import { hudNotificationThreads } from "../../shared/bot-hud";
-import { KIND_LOOK } from "@/components/NotificationsPanel";
+import { KIND_LOOK } from "@/components/notification-kind-look";
 import { Select } from "@/components/Select";
 import { hudTime } from "./hud-format";
 

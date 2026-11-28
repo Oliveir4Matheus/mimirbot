@@ -62,3 +62,34 @@ test("a denied or empty capture is a typed error", async () => {
     (error) => error instanceof HudCaptureError && error.code === "unavailable",
   );
 });
+
+test("both MimirBot windows are hidden before the screen is read and restored after", async () => {
+  const { captureWithHudAndMainHidden } = await import("./bot-hud-capture.mjs");
+  const calls = [];
+  const hud = {
+    visible: true,
+    hideForCapture() { this.visible = false; calls.push("hud-hide"); },
+    restoreAfterCapture() { this.visible = true; calls.push("hud-restore"); },
+    isVisible() { return this.visible; },
+  };
+  const mainWindow = {
+    visible: true,
+    isDestroyed: () => false,
+    isVisible() { return this.visible; },
+    hide() { this.visible = false; calls.push("main-hide"); },
+    showInactive() { this.visible = true; calls.push("main-show"); },
+  };
+  const result = await captureWithHudAndMainHidden({
+    hud,
+    mainWindow,
+    wait: async () => calls.push("wait"),
+    capture: async () => {
+      assert.equal(hud.isVisible(), false);
+      assert.equal(mainWindow.visible, false);
+      calls.push("capture");
+      return { dataUrl: "data:image/png;base64,AAAA", width: 10, height: 10, displayName: "Screen", mode: "area" };
+    },
+  });
+  assert.equal(result.mode, "area");
+  assert.deepEqual(calls, ["main-hide", "hud-hide", "wait", "capture", "hud-restore", "main-show"]);
+});

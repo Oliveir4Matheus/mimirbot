@@ -13,7 +13,6 @@ contextBridge.exposeInMainWorld("ogbHud", {
   onState: (callback) => subscribe("hud:state", callback),
   onVisibility: (callback) => subscribe("hud:visibility", callback),
   onThread: (callback) => subscribe("hud:thread", callback),
-  onThreadPatch: (callback) => subscribe("hud:thread-patch", callback),
   onCaptureRequest: (callback) => subscribe("hud:capture-request", callback),
   onShortcut: (callback) => subscribe("hud:shortcut", callback),
   onNotice: (callback) => subscribe("hud:notice", callback),

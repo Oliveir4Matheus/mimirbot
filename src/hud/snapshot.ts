@@ -10,7 +10,9 @@ import {
   hudBotUnread,
   hudSelectedBots,
   type HudBot,
+  type HudCaptureAvailability,
   type HudInstance,
+  type HudPlatform,
   type HudPrefs,
   type HudRunningThread,
   type HudSnapshot,
@@ -120,6 +122,8 @@ export function buildHudSnapshot({
   locale,
   skin,
   prefs = HUD_PREFS,
+  platform = { os: "linux", session: "x11", edgePinned: true },
+  capture = { available: true, wayland: false },
 }: {
   state: AppState;
   seq: number;
@@ -128,6 +132,8 @@ export function buildHudSnapshot({
   locale: string;
   skin: string;
   prefs?: HudPrefs;
+  platform?: HudPlatform;
+  capture?: HudCaptureAvailability;
 }): HudSnapshot {
   const bots: HudBot[] = hudSelectedBots(state.bots.filter((bot) => !bot.hidden), prefs)
     .map((bot) => ({
@@ -163,5 +169,7 @@ export function buildHudSnapshot({
     notifications: state.notifications.slice(0, HUD_NOTIFICATION_LIMIT),
     threads: threadTitles(state.bots, state.groups),
     instances: state.instances.map(instanceForSnapshot),
+    platform,
+    capture,
   };
 }

@@ -23,7 +23,6 @@ function harness() {
     setSurfaces: (surfaces) => calls.push(["surfaces", surfaces]),
     setClickThrough: (enabled) => calls.push(["click-through", enabled]),
     sendThread: (tail) => calls.push(["thread", tail]),
-    sendThreadPatch: (patch) => calls.push(["patch", patch]),
     snapshot: () => ({ v: 1 }),
   };
   let focused = 0;

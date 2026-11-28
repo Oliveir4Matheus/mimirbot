@@ -18,6 +18,8 @@ function snapshot(overrides: Partial<HudSnapshot> = {}): HudSnapshot {
   return {
     v: 1, seq: 1, at: Date.now(), locale: "en", skin: "default", visible: true, authority: true,
     prefs: { monitor: "primary", startWithApp: false, autoHide: "off", shortcut: "CommandOrControl+Alt+M", botLimit: 6, botIds: null, muted: false },
+    platform: { os: "linux", session: "x11", edgePinned: true },
+    capture: { available: true, wayland: false },
     bots: [{
       id: "atlas", threadId: "t-atlas", name: "Atlas", title: "Research", color: "blue",
       modelSelection: { instanceId: "claude", model: "sonnet" }, unread: false, unreadNotifications: 2, delivered: true, running: [],

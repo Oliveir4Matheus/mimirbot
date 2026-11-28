@@ -140,7 +140,6 @@ const bridge = {
       return () => ipcRenderer.removeListener("hud:request-state", handler);
     },
     sendThread: (tail) => ipcRenderer.send("hud:thread", tail),
-    sendThreadPatch: (patch) => ipcRenderer.send("hud:thread-patch", patch),
     notice: (notice) => ipcRenderer.send("hud:notice", notice),
   } : undefined,
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),

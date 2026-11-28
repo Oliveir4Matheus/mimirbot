@@ -22,8 +22,7 @@ export function chooseCaptureSource(sources, displayId) {
   return { source: list[0] ?? null, exact: false };
 }
 
-export async function captureDisplay({ desktopCapturer, display, wait = null }) {
-  if (!desktopCapturer || typeof desktopCapturer.getSources !== "function") {
+export async function captureDisplay({ desktopCapturer, display, wait = null }) {  if (!desktopCapturer || typeof desktopCapturer.getSources !== "function") {
     throw new HudCaptureError("unavailable", "Screen capture is not available in this session.");
   }
   if (wait) await wait;
@@ -54,4 +53,24 @@ export async function captureDisplay({ desktopCapturer, display, wait = null }) 
     mode: "screen",
     fellBackToFullScreen: !exact,
   };
+}
+
+/**
+ * Both MimirBot windows stay out of the frame: the HUD and the main window are
+ * hidden before the compositor is read, then restored without taking focus.
+ */
+export async function captureWithHudAndMainHidden({ hud, mainWindow, capture, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), delayMs = 120 }) {
+  const mainVisible = Boolean(mainWindow && !mainWindow.isDestroyed?.() && mainWindow.isVisible?.());
+  if (mainVisible) mainWindow.hide?.();
+  hud.hideForCapture();
+  try {
+    await wait(delayMs);
+    return await capture();
+  } finally {
+    hud.restoreAfterCapture();
+    if (mainVisible) {
+      if (typeof mainWindow.showInactive === "function") mainWindow.showInactive();
+      else mainWindow.show?.();
+    }
+  }
 }

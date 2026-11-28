@@ -21,3 +21,18 @@ test("a remote server's page is told this computer offers no screen, voice or lo
   assert.equal(remote.host.homeDir, "");
   assert.notEqual(local.host.homeDir, "");
 });
+
+test("the HUD capability separates X11, Wayland and headless without promising an edge on Wayland", () => {
+  const x11 = desktopCapabilities({ platform: "linux", env: { XDG_SESSION_TYPE: "x11" } });
+  assert.deepEqual(x11.botHud, { available: true, session: "x11", edgePinned: true, capture: "direct" });
+  const wayland = desktopCapabilities({ platform: "linux", env: { WAYLAND_DISPLAY: "wayland-0" } });
+  assert.deepEqual(wayland.botHud, { available: true, session: "wayland", edgePinned: false, capture: "portal" });
+  const headless = desktopCapabilities({ platform: "linux", env: {} });
+  assert.equal(headless.botHud.available, false);
+  assert.equal(headless.botHud.capture, "none");
+  const windows = desktopCapabilities({ platform: "win32", env: {} });
+  assert.deepEqual(windows.botHud, { available: true, session: "unknown", edgePinned: true, capture: "direct" });
+  const remote = desktopCapabilities({ platform: "linux", env: { XDG_SESSION_TYPE: "x11" }, remote: true });
+  assert.equal(remote.botHud.available, false);
+  assert.equal(remote.botHud.edgePinned, false);
+});

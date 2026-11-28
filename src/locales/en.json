@@ -7586,8 +7586,15 @@
   "hud.settings.notificationsHint": "Sound and banners follow the app's notification settings.",
   "hud.settings.mute": "Mute the HUD",
   "hud.settings.muteHint": "Keep collecting badges without the new-notification pulse.",
-  "hud.settings.openNotifications": "Open notification settings",
+  "hud.settings.openNotifications": "Notification settings are in Appearance",
   "hud.settings.reset": "Reset to defaults",
   "hud.settings.resetDone": "HUD settings restored to their defaults.",
-  "hud.settings.monitor.missing": "Unavailable display"
+  "hud.settings.monitor.missing": "Unavailable display",
+  "hud.error.conversationLoad": "The conversation could not be loaded.",
+  "hud.error.attachmentUpload": "The attachment could not be uploaded.",
+  "hud.error.modelBusy": "Wait for the running turn before changing the model.",
+  "hud.conversation.loading": "Loading conversation…",
+  "hud.wayland.edge": "On Wayland the compositor decides where the HUD sits; the edge and always-on-top are best effort.",
+  "hud.capture.reason.headless": "Screen capture needs an active desktop session.",
+  "hud.capture.reason.unsupported": "Screen capture is not supported on this platform."
 }

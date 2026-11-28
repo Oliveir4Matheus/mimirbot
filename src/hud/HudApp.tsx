@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Monitor, Scan } from "lucide-react";
 
 import { t, setLocale, documentLanguage } from "@/lib/i18n";
@@ -6,15 +6,16 @@ import { cn } from "@/lib/cn";
 import type { HudCaptureResult, HudIntent, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
 import { hudRailBots, sortHudBots } from "../../shared/bot-hud";
 import { HUD_INITIAL_STATE, hudSurfacesFor, reduceHudUi } from "./hud-state";
-import { hudBridge, hudSnapshotOrNull, hudTailOrNull, isCaptureResult } from "./hud-bridge";
+import { captureFailureMessage, hudBridge, hudSnapshotOrNull, hudTailOrNull, isCaptureResult, sendHudIntent } from "./hud-bridge";
 import { HudRail } from "./HudRail";
 import { HudHoverPreview } from "./HudHoverPreview";
 import { HudBotDock } from "./HudBotDock";
 import { HudNotificationsPanel } from "./HudNotificationsPanel";
 import { HudNotificationDetail } from "./HudNotificationDetail";
 import { HudBotsList } from "./HudBotsList";
-import { HudConversation } from "./HudConversation";
 import { HudCaptureOverlay } from "./HudCaptureOverlay";
+
+const HudConversation = lazy(() => import("./HudConversation").then((module) => ({ default: module.HudConversation })));
 
 type Notice = { kind: "error" | "info"; message: string } | null;
 
@@ -35,10 +36,14 @@ export function HudApp() {
 
   useEffect(() => {
     if (!snapshot) return;
-    const check = () => setStale(Date.now() - snapshot.at > 15_000);
-    check();
-    const timer = setInterval(check, 5_000);
-    return () => clearInterval(timer);
+    const age = Date.now() - snapshot.at;
+    if (age >= 15_000) {
+      setStale(true);
+      return;
+    }
+    setStale(false);
+    const timer = setTimeout(() => setStale(true), 15_000 - age);
+    return () => clearTimeout(timer);
   }, [snapshot?.at]);
 
   useEffect(() => {
@@ -47,7 +52,7 @@ export function HudApp() {
     let timer: ReturnType<typeof setTimeout>;
     const arm = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => bridge.intent({ type: "toggle", visible: false }), delay);
+      timer = setTimeout(() => sendHudIntent({ type: "toggle", visible: false }), delay);
     };
     arm();
     window.addEventListener("pointerdown", arm);
@@ -65,14 +70,26 @@ export function HudApp() {
     if (next) noticeTimer.current = setTimeout(() => setNotice(null), timeout);
   }, []);
 
+  const warnedWayland = useRef(false);
+  useEffect(() => {
+    if (!snapshot || snapshot.platform.session !== "wayland" || warnedWayland.current) return;
+    warnedWayland.current = true;
+    showNotice({ kind: "info", message: t("hud.wayland.edge") }, 8_000);
+  }, [showNotice, snapshot?.platform.session]);
+
   const startCapture = useCallback(async (mode: "area" | "screen") => {
     setCaptureMenu(false);
     if (!bridge) return;
+    if (snapshot && !snapshot.capture.available) {
+      showNotice({
+        kind: "error",
+        message: t(snapshot.capture.reason === "headless" ? "hud.capture.reason.headless" : "hud.capture.reason.unsupported"),
+      }, 8_000);
+      return;
+    }
     const response = await bridge.capture(mode);
     if (!response.ok) {
-      const key = response.error.code === "permission" ? "hud.capture.permission"
-        : response.error.code === "unavailable" ? "hud.capture.unavailable" : "hud.capture.failed";
-      showNotice({ kind: "error", message: t(key) }, 8_000);
+      showNotice({ kind: "error", message: t(captureFailureMessage(response.error)) }, 8_000);
       return;
     }
     if (!isCaptureResult(response.result)) {
@@ -81,7 +98,7 @@ export function HudApp() {
     }
     setCaptureShot({ shot: response.result, mode });
     bridge.setOverlay(true);
-  }, [bridge, showNotice]);
+  }, [bridge, showNotice, snapshot?.capture.available, snapshot?.capture.reason]);
 
   const startCaptureRef = useRef(startCapture);
   startCaptureRef.current = startCapture;
@@ -114,11 +131,7 @@ export function HudApp() {
       const parsed = hudTailOrNull(value);
       if (parsed) setTail(parsed);
     });
-    const offPatch = bridge.onThreadPatch((patch) => {
-      if (!patch || typeof patch !== "object") return;
-      const parsed = hudTailOrNull(patch.tail);
-      if (parsed) setTail((current) => (current && current.threadId === parsed.threadId ? parsed : current));
-    });
+
     const offCapture = bridge.onCaptureRequest((mode) => { void startCaptureRef.current(mode === "screen" ? "screen" : "area"); });
     const offShortcut = bridge.onShortcut((result) => {
       if (!result?.ok) showNotice({ kind: "error", message: t("hud.shortcut.failed") }, 8_000);
@@ -138,7 +151,6 @@ export function HudApp() {
       offState();
       offVisibility();
       offThread();
-      offPatch();
       offCapture();
       offShortcut();
       offNotice();
@@ -158,9 +170,9 @@ export function HudApp() {
       return;
     }
     setTail(null);
-    bridge.intent({ type: "watch-thread", botId: watched.botId, threadId: watched.threadId, limit: 20 });
+    sendHudIntent({ type: "watch-thread", botId: watched.botId, threadId: watched.threadId, limit: 20 });
     return () => {
-      bridge.intent({ type: "unwatch-thread", threadId: watched.threadId });
+      sendHudIntent({ type: "unwatch-thread", threadId: watched.threadId });
     };
   }, [bridge, ui.conversation]);
 
@@ -259,16 +271,16 @@ export function HudApp() {
     if (bot) setCaptureMenu(false);
   };
   const openThread = (botId: string, threadId: string, workflowRunId?: string) => {
-    bridge?.intent({ type: "open-thread", botId, threadId, ...(workflowRunId ? { workflowRunId } : {}) });
+    sendHudIntent({ type: "open-thread", botId, threadId, ...(workflowRunId ? { workflowRunId } : {}) });
     dispatchUi({ type: "close-conversation" });
     dispatchUi({ type: "close-panel" });
   };
   const openApp = (botId?: string, threadId?: string) => {
-    bridge?.intent({ type: "open-app", ...(botId ? { botId } : {}), ...(threadId ? { threadId } : {}) });
+    sendHudIntent({ type: "open-app", ...(botId ? { botId } : {}), ...(threadId ? { threadId } : {}) });
     dispatchUi({ type: "close-conversation" });
     dispatchUi({ type: "close-panel" });
   };
-  const sendIntent = (intent: HudIntent) => bridge?.intent(intent);
+  const sendIntent = (intent: HudIntent) => sendHudIntent(intent);
 
   return (
     <div data-hud-panel={ui.panel} data-hud-conversation={ui.conversation?.threadId ?? ""} className="relative flex h-screen w-screen items-stretch justify-end overflow-hidden bg-transparent">
@@ -281,19 +293,27 @@ export function HudApp() {
         />
       )}
       {!captureShot && ui.conversation && conversationBot && (
-        <HudConversation
-          bot={conversationBot}
-          threadId={ui.conversation.threadId}
-          snapshot={snapshot}
-          tail={tail?.threadId === ui.conversation.threadId ? tail : null}
-          capture={captureResult}
-          onCaptureUsed={consumeCapture}
-          onClose={() => dispatchUi({ type: "close-conversation" })}
-          onOpenApp={() => openApp(conversationBot.id, ui.conversation!.threadId)}
-          onIntent={sendIntent}
-          onCapture={() => { void startCapture("area"); }}
-          onNotice={(message) => showNotice({ kind: "error", message })}
-        />
+        <Suspense fallback={
+          <div data-hud-surface className="flex h-full w-[420px] shrink-0 items-center justify-center border-l border-hairline/40 bg-card/98 text-[12px] text-ink-secondary">
+            {t("hud.conversation.loading")}
+          </div>
+        }>
+          <HudConversation
+            bot={conversationBot}
+            threadId={ui.conversation.threadId}
+            snapshot={snapshot}
+            tail={tail?.threadId === ui.conversation.threadId ? tail : null}
+            capture={captureResult}
+            onCaptureUsed={consumeCapture}
+            onClose={() => dispatchUi({ type: "close-conversation" })}
+            onOpenApp={() => openApp(conversationBot.id, ui.conversation!.threadId)}
+            onIntent={sendIntent}
+            onCapture={() => { void startCapture("area"); }}
+            captureAvailable={snapshot.capture.available}
+            captureReason={t(snapshot.capture.reason === "headless" ? "hud.capture.reason.headless" : "hud.capture.reason.unsupported")}
+            onNotice={(message) => showNotice({ kind: "error", message })}
+          />
+        </Suspense>
       )}
       {!captureShot && !ui.conversation && ui.panel === "bot" && selectedBot && (
         <HudBotDock

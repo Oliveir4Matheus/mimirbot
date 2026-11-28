@@ -68,7 +68,7 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
       type: "checkbox",
       checked: botHud.available && botHud.checked,
       enabled: botHud.available,
-      ...(botHud.available ? { accelerator: botHud.accelerator } : {}),
+      ...(botHud.available && botHud.accelerator ? { accelerator: botHud.accelerator } : {}),
       click: () => botHud.available && botHud.onToggle(),
     },
   ] : [];

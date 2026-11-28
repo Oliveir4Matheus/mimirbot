@@ -138,12 +138,6 @@ export function installBotHudIpc({ ipcMain, hud, isLocalSender, getMainContents,
     hud.sendThread(tail);
   });
 
-  ipcMain.on("hud:thread-patch", (event, patch) => {
-    if (!fromMain(event)) return fail("hud:thread-patch");
-    if (!patch || typeof patch !== "object" || !stringWithin(patch.threadId)) return;
-    hud.sendThreadPatch(patch);
-  });
-
   ipcMain.on("hud:notice", (event, notice) => {
     if (!fromMain(event)) return fail("hud:notice");
     if (!notice || typeof notice !== "object" || (notice.kind !== "error" && notice.kind !== "info")) return;
@@ -178,7 +172,7 @@ export function installBotHudIpc({ ipcMain, hud, isLocalSender, getMainContents,
 
   return {
     dispose() {
-      for (const channel of ["hud:publish", "hud:surfaces", "hud:interactive", "hud:overlay", "hud:intent", "hud:thread", "hud:thread-patch", "hud:notice"]) {
+      for (const channel of ["hud:publish", "hud:surfaces", "hud:interactive", "hud:overlay", "hud:intent", "hud:thread", "hud:notice"]) {
         ipcMain.removeAllListeners?.(channel);
       }
       for (const channel of ["hud:state", "hud:capture"]) {

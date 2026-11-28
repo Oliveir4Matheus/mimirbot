@@ -47,7 +47,8 @@ const subscriberCount = (channel) => listeners.get(channel)?.size ?? 0;
 test("exposes the full local-shell bridge on window.ogb", () => {
   assert.equal(exposed.name, "ogb");
   assert.equal(typeof exposed.api, "object");
-  assert.equal(typeof exposed.api.onOpenAppSettings, "function");});
+  assert.equal(typeof exposed.api.onOpenAppSettings, "function");
+});
 
 test("openLogsFolder asks main for its own logs folder and names no path", async () => {
   const before = invocations.length;

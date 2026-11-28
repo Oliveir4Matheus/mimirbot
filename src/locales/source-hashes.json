@@ -26191,10 +26191,17 @@
       "hud.settings.notificationsHint": "212bf97bf36a3c01f77c165a0234615f35f23e35f1348a5e0e3cc01de6551bf2",
       "hud.settings.mute": "f3e7ae77407cc82c8d2abd9aec5b8ea0b6af987102afdc50235cae95d0259e3a",
       "hud.settings.muteHint": "623f278d8f473bc800601181e196469107f5aae5b2c534dc7cf450b1f8b07721",
-      "hud.settings.openNotifications": "c6885c8ebcb22d112322a0c0f644efc40dc07a6207068b69ed25503ca45b092f",
+      "hud.settings.openNotifications": "76293c9220edbe58870a2937fbf0e453caf1b71edb8f343338d9f045b96cc235",
       "hud.settings.reset": "e240e635ff6dce4ff2ac0b90a84889cff420f2c9a56014543e78f366681820db",
       "hud.settings.resetDone": "bd88c7deebd9920e64d97ae076471b3b196196a1216ef46a6287366ae671cc72",
-      "hud.settings.monitor.missing": "7e544d048c5d59dcca9b1f00994049bd4124bc4116ce4bfdd2d235223db35c12"
+      "hud.settings.monitor.missing": "7e544d048c5d59dcca9b1f00994049bd4124bc4116ce4bfdd2d235223db35c12",
+      "hud.error.conversationLoad": "137a6300ae16e4cc17352aedcc1b5bcb4d27a05a49711423016747f0e331168e",
+      "hud.error.attachmentUpload": "7fe35ec62e56fdc87cb80b0fcc59b7f5b6f41820bcd2767c18e662d6845ef08d",
+      "hud.error.modelBusy": "e6b898920e75084834db647581c188f68d7f63d0491253935d2412b591232345",
+      "hud.conversation.loading": "5eb1e4a3be4147b4964ba829c7528392b11575447c73029f1d4a4d898f3a6484",
+      "hud.wayland.edge": "a9e50a77b7c439286a3f75f7549fee1cfebcc8f024206dc5b869293a30617877",
+      "hud.capture.reason.headless": "a52d19fe9e07aebf3a83db6bb192a4add618625b391513c5bc007cee45998545",
+      "hud.capture.reason.unsupported": "3caf557f23c45722201f4a39f9c774b6f9970506009003c7c560be2d31d9ffc5"
     },
     "zh": {
       "highlevel.unavailable": "87b8ac7f7610e6dd69f520bc59058fd92f307b9f4bcf804075f25d08bcaa7533",

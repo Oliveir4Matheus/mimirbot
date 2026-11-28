@@ -13,6 +13,12 @@ function capabilities(status: "checking" | "ready"): DesktopCapabilities {
       available: true,
       interaction: "direct",
     },
+    botHud: {
+      available: true,
+      session: "x11",
+      edgePinned: true,
+      capture: "direct",
+    },
     dictation: {
       available: false,
       engine: "none",

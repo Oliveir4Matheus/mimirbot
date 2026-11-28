@@ -85,6 +85,9 @@ describe("buildApplicationMenu", () => {
     const hidden = build("linux", { botHud: { available: true, checked: true, accelerator: "CommandOrControl+Alt+M", onToggle } })
       .find((entry) => entry.label === "View").submenu.find((entry) => entry.id === "toggle-bot-hud");
     expect(hidden.label).toBe("Hide Bot HUD");
+    const noShortcut = build("linux", { botHud: { available: true, checked: false, accelerator: null, onToggle } })
+      .find((entry) => entry.label === "View").submenu.find((entry) => entry.id === "toggle-bot-hud");
+    expect(noShortcut.accelerator).toBeUndefined();
     const unavailable = build("linux", { botHud: { available: false, checked: false, accelerator: "CommandOrControl+Alt+M", onToggle } })
       .find((entry) => entry.label === "View").submenu.find((entry) => entry.id === "toggle-bot-hud");
     expect(unavailable).toMatchObject({ label: "Bot HUD unavailable", enabled: false });

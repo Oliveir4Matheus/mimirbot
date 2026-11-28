@@ -34,7 +34,7 @@ import { windowChromeOptions } from "./window-chrome.mjs";
 import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
 import { createBotHudWindow } from "./bot-hud-window.mjs";
 import { installBotHudIpc } from "./bot-hud-ipc.mjs";
-import { captureDisplay } from "./bot-hud-capture.mjs";
+import { captureDisplay, captureWithHudAndMainHidden } from "./bot-hud-capture.mjs";
 import { createBotHudPrefs, parseBotHudPrefs } from "./bot-hud-prefs.mjs";
 import { HUD_ACCELERATOR, HUD_ACCELERATOR_FALLBACK, HUD_CAPTURE_ACCELERATOR, registerHudShortcut, unregisterHudShortcuts } from "./bot-hud-shortcut.mjs";
 import { createStartupScreen } from "./startup-screen.mjs";
@@ -118,7 +118,7 @@ import { createCompanyBackups } from "./company-backups.mjs";
 import { createCompanyBackupSchedule } from "./company-backup-schedule.mjs";
 import { installServerSessions, reportOwnListeners } from "./server-session.mjs";
 
-const { desktopCapabilities, localComputerReady, nativeDesktopActions } = capabilitiesModule;
+const { desktopCapabilities, linuxSession, localComputerReady, nativeDesktopActions } = capabilitiesModule;
 const nativeActions = nativeDesktopActions(process.platform);
 const require = createRequire(import.meta.url);
 const { createDisplayMediaGuard, invokeDisplayMediaCallback, selectCaptureSource } = require(
@@ -1408,7 +1408,7 @@ function botHudMenu() {
   return {
     available: botHudAvailable(),
     checked: botHud?.isVisible() === true,
-    accelerator: botHudShortcut?.accelerator ?? HUD_ACCELERATOR,
+    accelerator: botHudShortcut?.ok === true ? botHudShortcut.accelerator : null,
     onToggle: () => { toggleBotHud(); },
   };
 }
@@ -1423,6 +1423,7 @@ function ensureBotHud() {
     preloadPath: path.join(__dirname, "preload-hud.cjs"),
     platform: process.platform,
     additionalArguments: linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [],
+    session: linuxSession(process.platform, process.env),
     monitor: () => botHudPrefs().get().monitor,
     mainBounds: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null),
     log: (message) => slog(message),
@@ -1470,16 +1471,15 @@ async function captureForBotHud(mode) {
   if (!botHudAvailable()) throw Object.assign(new Error("The Bot HUD is not available here."), { code: "unavailable" });
   const hud = ensureBotHud();
   if (!hud) throw Object.assign(new Error("The Bot HUD is not available here."), { code: "unavailable" });
-  hud.hideForCapture();
-  // The compositor needs one frame without the HUD before the screen is read.
-  await new Promise((resolve) => setTimeout(resolve, 120));
-  try {
-    const target = hud.display() ?? screen.getPrimaryDisplay();
-    const shot = await captureDisplay({ desktopCapturer, display: target });
-    return { ...shot, mode: mode === "area" ? "area" : "screen" };
-  } finally {
-    hud.restoreAfterCapture();
-  }
+  return captureWithHudAndMainHidden({
+    hud,
+    mainWindow,
+    capture: async () => {
+      const target = hud.display() ?? screen.getPrimaryDisplay();
+      const shot = await captureDisplay({ desktopCapturer, display: target });
+      return { ...shot, mode: mode === "area" ? "area" : "screen" };
+    },
+  });
 }
 
 function installBotHudBridgeIpc() {

@@ -11,6 +11,13 @@ const browserCapabilities: DesktopCapabilities = {
     interaction: "none",
     reasonCode: "desktop-app-required",
   },
+  botHud: {
+    available: false,
+    session: "unknown",
+    edgePinned: false,
+    capture: "none",
+    reasonCode: "desktop-app-required",
+  },
   dictation: {
     available: false,
     engine: "none",

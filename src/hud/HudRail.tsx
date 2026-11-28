@@ -106,7 +106,11 @@ export function HudRail({
         <ToolButton label={t("hud.rail.bell")} onClick={onOpenBell} badge={unreadTotal} pulse={pulse}>
           <Bell size={19} />
         </ToolButton>
-        <ToolButton label={t("hud.rail.capture")} onClick={onCapture}>
+        <ToolButton
+          label={snapshot.capture.available ? t("hud.rail.capture") : t(snapshot.capture.reason === "headless" ? "hud.capture.reason.headless" : "hud.capture.reason.unsupported")}
+          disabled={!snapshot.capture.available}
+          onClick={onCapture}
+        >
           <Share2 size={19} />
         </ToolButton>
         <ToolButton label={t("hud.rail.allBots")} onClick={onOpenAll}>
@@ -183,6 +187,8 @@ function ToolButton({
   badge = 0,
   pressed,
   pulse = false,
+  disabled = false,
+  title,
   children,
 }: {
   label: string;
@@ -190,6 +196,8 @@ function ToolButton({
   badge?: number;
   pressed?: boolean;
   pulse?: boolean;
+  disabled?: boolean;
+  title?: string;
   children: ReactNode;
 }) {
   return (
@@ -198,9 +206,10 @@ function ToolButton({
       onClick={onClick}
       aria-label={badge > 0 ? `${label} (${badge})` : label}
       aria-pressed={pressed}
-      title={label}
+      disabled={disabled}
+      title={title ?? label}
       className={cn(
-        "relative grid size-10 place-items-center rounded-[13px] text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus",
+        "relative grid size-10 place-items-center rounded-[13px] text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
         pressed && "bg-raised text-accent",
       )}
     >

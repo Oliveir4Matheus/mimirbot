@@ -13,6 +13,7 @@ export function createBotHudWindow({
   preloadPath,
   platform = process.platform,
   additionalArguments = [],
+  session = "x11",
   monitor = () => "primary",
   mainBounds = () => null,
   log = () => {},
@@ -90,7 +91,9 @@ export function createBotHudWindow({
     if (!state.win || state.win.isDestroyed?.()) return;
     const next = bounds();
     try {
-      state.win.setBounds(next);
+      // Wayland compositors may ignore a top-level's position; keep the size and let them place the panel.
+      if (session === "wayland") state.win.setSize?.(next.width, next.height);
+      else state.win.setBounds(next);
     } catch (error) {
       log(`bot hud bounds failed: ${error?.message ?? error}`);
     }
@@ -225,9 +228,6 @@ export function createBotHudWindow({
     send,
     sendThread(tail) {
       return send("hud:thread", tail);
-    },
-    sendThreadPatch(patch) {
-      return send("hud:thread-patch", patch);
     },
     setSurfaces(surfaces) {
       state.surfaces = {

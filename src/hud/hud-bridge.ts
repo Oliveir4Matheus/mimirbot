@@ -1,11 +1,5 @@
 import type { HudCaptureResult, HudIntent, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
-
-export interface HudShortcutState {
-  ok: boolean;
-  accelerator: string | null;
-  fallbackUsed: boolean;
-  reason: string | null;
-}
+import type { LocaleKey } from "@/locales";
 
 export function hudBridge(): Window["ogbHud"] {
   return typeof window === "undefined" ? undefined : window.ogbHud;
@@ -28,17 +22,14 @@ export function sendHudIntent(intent: HudIntent): void {
 }
 
 /** The capture failure the person sees, never a stack trace. */
-export function captureFailureMessage(error: { code?: string; message?: string } | null | undefined): string {
-  if (!error) return "capture.failed";
-  switch (error.code) {
+export function captureFailureMessage(error: { code?: string; message?: string } | null | undefined): LocaleKey {
+  switch (error?.code) {
     case "permission":
-      return "capture.permission";
+      return "hud.capture.permission";
     case "unavailable":
-      return "capture.unavailable";
-    case "empty":
-      return "capture.empty";
+      return "hud.capture.unavailable";
     default:
-      return "capture.failed";
+      return "hud.capture.failed";
   }
 }
 

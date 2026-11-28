@@ -41,6 +41,13 @@ const __APP_VERSION__: string;
       interaction: "direct" | "portal-picker" | "none";
       reasonCode?: string;
     };
+    botHud: {
+      available: boolean;
+      session: "x11" | "wayland" | "headless" | "unknown";
+      edgePinned: boolean;
+      capture: "direct" | "portal" | "none";
+      reasonCode?: string;
+    };
     dictation: {
       available: boolean;
       engine: "apple-speech" | "none";
@@ -483,7 +490,6 @@ export interface HudHostBridge {
   onRequestState?(callback: () => void): () => void;
   onPrefs?(callback: (prefs: import("../../shared/bot-hud").HudPrefs) => void): () => void;
   sendThread(tail: import("../../shared/bot-hud").HudThreadTail): void;
-  sendThreadPatch(patch: { threadId: string; tail: import("../../shared/bot-hud").HudThreadTail }): void;
   notice(notice: { kind: "error" | "info"; message: string }): void;
 }
 
@@ -494,7 +500,6 @@ export interface HudPageBridge {
   onState(callback: (snapshot: import("../../shared/bot-hud").HudSnapshot) => void): () => void;
   onVisibility(callback: (visible: boolean) => void): () => void;
   onThread(callback: (tail: import("../../shared/bot-hud").HudThreadTail) => void): () => void;
-  onThreadPatch(callback: (patch: { threadId: string; tail: import("../../shared/bot-hud").HudThreadTail }) => void): () => void;
   onCaptureRequest(callback: (mode: "area" | "screen") => void): () => void;
   onShortcut(callback: (result: { ok: boolean; accelerator: string | null; fallbackUsed: boolean; reason: string | null }) => void): () => void;
   onNotice(callback: (notice: { kind: "error" | "info"; message: string }) => void): () => void;
