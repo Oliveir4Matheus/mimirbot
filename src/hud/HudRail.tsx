@@ -4,7 +4,7 @@ import { Bell, ChevronLeft, Pin, Share2 } from "lucide-react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import type { HudBot, HudSnapshot } from "../../shared/bot-hud";
-import { sortHudBots, hudRailBots, HUD_BOT_LIMIT } from "../../shared/bot-hud";
+import { sortHudBots, hudRailBots } from "../../shared/bot-hud";
 import { BotAvatar } from "@/components/Avatar";
 import { BotModelBadge } from "@/components/BotModelBadge";
 import { hudAvatarBot, hudBotStatusOf, hudInstanceList, hudModelLabel, hudStatusKey } from "./hud-format";
@@ -40,9 +40,28 @@ export function HudRail({
   onTogglePin: () => void;
 }) {
   const sorted = sortHudBots(snapshot.bots, snapshot.notifications);
-  const { shown, hidden } = hudRailBots(sorted, HUD_BOT_LIMIT);
+  const { shown, hidden } = hudRailBots(sorted, snapshot.prefs.botLimit);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [previewable, setPreviewable] = useState(true);
+  const [pulse, setPulse] = useState(false);
+  const previousUnread = useRef(unreadTotal);
+
+  useEffect(() => {
+    if (snapshot.prefs.muted) {
+      previousUnread.current = unreadTotal;
+      setPulse(false);
+      return;
+    }
+    if (unreadTotal <= previousUnread.current) {
+      previousUnread.current = unreadTotal;
+      setPulse(false);
+      return;
+    }
+    previousUnread.current = unreadTotal;
+    setPulse(true);
+    const timer = setTimeout(() => setPulse(false), 1_200);
+    return () => clearTimeout(timer);
+  }, [snapshot.prefs.muted, unreadTotal]);
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   useEffect(() => {
@@ -84,7 +103,7 @@ export function HudRail({
       </div>
 
       <div className="mt-1 flex w-full flex-col items-center gap-1 border-t border-hairline/50 pt-2">
-        <ToolButton label={t("hud.rail.bell")} onClick={onOpenBell} badge={unreadTotal}>
+        <ToolButton label={t("hud.rail.bell")} onClick={onOpenBell} badge={unreadTotal} pulse={pulse}>
           <Bell size={19} />
         </ToolButton>
         <ToolButton label={t("hud.rail.capture")} onClick={onCapture}>
@@ -163,12 +182,14 @@ function ToolButton({
   onClick,
   badge = 0,
   pressed,
+  pulse = false,
   children,
 }: {
   label: string;
   onClick: () => void;
   badge?: number;
   pressed?: boolean;
+  pulse?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -185,7 +206,7 @@ function ToolButton({
     >
       {children}
       {badge > 0 && (
-        <span aria-hidden="true" className="absolute right-0.5 top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-accent px-1 text-[9.5px] font-semibold text-accent-ink">
+        <span aria-hidden="true" className={cn("absolute right-0.5 top-0.5 grid h-[15px] min-w-[15px] place-items-center rounded-full bg-accent px-1 text-[9.5px] font-semibold text-accent-ink", pulse && "motion-safe:animate-pulse")}>
           {badge > 99 ? "99+" : badge}
         </span>
       )}

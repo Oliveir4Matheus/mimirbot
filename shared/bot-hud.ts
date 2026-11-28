@@ -7,8 +7,10 @@ import type { BotActivity, ModelSelection } from "./wire";
  * settings screen.
  */
 export const HUD_VERSION = 1;
-/** The rail shows six bots; the rest open from the "+N" group. */
+/** The beta's default rail size; the person can change it from 3 to 12 in Settings → HUD. */
 export const HUD_BOT_LIMIT = 6;
+export const HUD_MIN_BOT_LIMIT = 3;
+export const HUD_MAX_BOT_LIMIT = 12;
 export const HUD_SNAPSHOT_MAX_BYTES = 512 * 1024;
 export const HUD_NOTIFICATION_LIMIT = 120;
 export const HUD_CONVERSATION_MESSAGES = 20;
@@ -19,22 +21,59 @@ export const HUD_SHORTCUT_FALLBACK = "CommandOrControl+Alt+B";
 export const HUD_CONVERSATION_HEIGHT_RATIO = 0.6;
 export const HUD_MIN_CAPTURE_PX = 24;
 
-/** No settings screen in the beta, so every field has the one value the spec approved. */
+export type HudMonitor = "primary" | "follow" | `display:${number}`;
+export type HudAutoHide = "off" | "5m" | "15m" | "30m";
+
+/** Everything the HUD's Settings → HUD page owns, persisted in userData/bot-hud.json. */
 export interface HudPrefs {
-  enabled: boolean;
-  monitor: "primary";
-  edge: "right";
+  monitor: HudMonitor;
+  startWithApp: boolean;
+  autoHide: HudAutoHide;
+  shortcut: string;
   botLimit: number;
-  notifySurface: "hud";
+  /** null means every bot, including ones added later. */
+  botIds: string[] | null;
+  muted: boolean;
 }
 
 export const HUD_PREFS: HudPrefs = {
-  enabled: true,
   monitor: "primary",
-  edge: "right",
+  startWithApp: false,
+  autoHide: "off",
+  shortcut: HUD_DEFAULT_ACCELERATOR,
   botLimit: HUD_BOT_LIMIT,
-  notifySurface: "hud",
+  botIds: null,
+  muted: false,
 };
+
+export interface HudDisplay {
+  id: number;
+  label: string;
+  primary: boolean;
+  width: number;
+  height: number;
+  scaleFactor: number;
+}
+
+export interface HudPrefsResult {
+  prefs: HudPrefs;
+  shortcut: { ok: boolean; accelerator: string | null; fallbackUsed: boolean; reason: string | null } | null;
+  error?: "shortcut-conflict" | "invalid";
+}
+
+export function hudBotLimit(value: unknown, fallback = HUD_BOT_LIMIT): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= HUD_MIN_BOT_LIMIT && value <= HUD_MAX_BOT_LIMIT
+    ? value
+    : fallback;
+}
+
+/** The bots the rail may show: null is every bot; an array is the person's selection. */
+export function hudSelectedBots<T extends { id: string }>(bots: readonly T[], prefs: Pick<HudPrefs, "botIds">): T[] {
+  if (prefs.botIds === null) return [...bots];
+  const selected = new Set(prefs.botIds);
+  return bots.filter((bot) => selected.has(bot.id));
+}
+
 
 /** An engine the model picker may offer, without credentials or local folders. */
 export interface HudInstance {

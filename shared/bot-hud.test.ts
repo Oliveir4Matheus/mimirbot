@@ -8,7 +8,9 @@ import {
   hudNotificationOrder,
   hudNotificationThreads,
   hudRailBots,
+  hudSelectedBots,
   hudSnapshotWithinBudget,
+  hudBotLimit,
   isHudIntent,
   sortHudBots,
   type HudBot,
@@ -95,6 +97,22 @@ describe("bot HUD contract", () => {
     expect(hidden).toHaveLength(2);
   });
 
+  it("filters the rail to the person's bot selection, or every bot when it is null", () => {
+    const bots = [bot({ id: "a" }), bot({ id: "b" }), bot({ id: "c" })];
+    expect(hudSelectedBots(bots, { botIds: null }).map((candidate) => candidate.id)).toEqual(["a", "b", "c"]);
+    expect(hudSelectedBots(bots, { botIds: ["c", "a"] }).map((candidate) => candidate.id)).toEqual(["a", "c"]);
+    expect(hudSelectedBots(bots, { botIds: [] })).toEqual([]);
+  });
+
+  it("keeps the bot limit inside 3–12 and falls back to 6", () => {
+    expect(hudBotLimit(3)).toBe(3);
+    expect(hudBotLimit(12)).toBe(12);
+    expect(hudBotLimit(2)).toBe(6);
+    expect(hudBotLimit(13)).toBe(6);
+    expect(hudBotLimit(6.5)).toBe(6);
+    expect(hudBotLimit("9")).toBe(6);
+  });
+
   it("reads notifications oldest first regardless of urgency", () => {
     const ordered = hudNotificationOrder([
       notification({ id: "new", at: 3, kind: "incident" }),
@@ -142,7 +160,7 @@ describe("bot HUD contract", () => {
       skin: "default",
       visible: true,
       authority: true,
-      prefs: { enabled: true, monitor: "primary", edge: "right", botLimit: 6, notifySurface: "hud" },
+      prefs: { monitor: "primary", startWithApp: false, autoHide: "off", shortcut: "CommandOrControl+Alt+M", botLimit: 6, botIds: null, muted: false },
       bots: [bot()],
       notifications: Array.from({ length: 60 }, (_, index) => notification({ id: `n${index}`, at: index, body: long })),
       threads: {},

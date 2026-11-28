@@ -9,8 +9,8 @@ import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { activeLocale } from "@/lib/i18n";
 import { readSkin } from "@/lib/skins";
 import { imageAttachmentFromFile, composeMessage, type Attachment } from "@/lib/composer-attachments";
-import type { HudMessage, HudReplyAttachment, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
-import { HUD_CONVERSATION_MESSAGES, hudSnapshotWithinBudget, isHudIntent } from "../../shared/bot-hud";
+import type { HudMessage, HudPrefs, HudReplyAttachment, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
+import { HUD_CONVERSATION_MESSAGES, HUD_PREFS, hudSnapshotWithinBudget, isHudIntent } from "../../shared/bot-hud";
 import { buildHudSnapshot } from "./snapshot";
 
 const VISIBLE_PUBLISH_MS = 80;
@@ -82,6 +82,7 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   const showThreads = useShowThreads();
   const authority = useOwnerOrAdmin();
   const [visible, setVisible] = useState(() => bridge?.visible() === true);
+  const [prefs, setPrefs] = useState<HudPrefs>(HUD_PREFS);
   const stateRef = useRef(state);
   const visibleRef = useRef(visible);
   const authorityRef = useRef(authority);
@@ -106,13 +107,14 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       authority: authorityRef.current,
       locale: activeLocale(),
       skin: readSkin(),
+      prefs,
     });
     try {
       bridge.publish(hudSnapshotWithinBudget(snapshot));
     } catch {
       // The HUD is a projection: an IPC failure never breaks the app.
     }
-  }, [bridge]);
+  }, [bridge, prefs]);
 
   useEffect(() => {
     if (!bridge || !visible) return;
@@ -122,10 +124,14 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = null;
     };
-  }, [bridge, publish, state, visible, authority, showThreads]);
+  }, [bridge, publish, state, visible, authority, showThreads, prefs]);
 
   useEffect(() => {
     if (!bridge) return;
+    void bridge.prefs().then((result) => {
+      if (result?.prefs) setPrefs(result.prefs);
+    }).catch(() => {});
+    const offPrefs = bridge.onPrefs?.((next) => setPrefs(next)) ?? (() => {});
     publish();
     const offVisibility = bridge.onVisibility((next) => {
       setVisible(next);
@@ -135,6 +141,7 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
     return () => {
       offVisibility();
       offRequest?.();
+      offPrefs();
     };
   }, [bridge, publish]);
 

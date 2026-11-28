@@ -146,9 +146,9 @@ function BotHudButton() {
     return bridge.onVisibility(setVisible);
   }, [bridge]);
   if (!bridge || window.ogb?.platform === "darwin") return null;
-  const label = visible ? t("hud.rail.hide") : t("hud.rail.show");
+  const label = t("hud.rail.minimizeAndShow");
   return (
-    <RailButton label={label} active={visible} onClick={() => { void bridge.toggle(); }}>
+    <RailButton label={label} active={visible} onClick={() => { void bridge.minimizeAndShow(); }}>
       {ICONS.hud}
     </RailButton>
   );

@@ -30,6 +30,7 @@ export function HudApp() {
   const [captureResult, setCaptureResult] = useState<HudCaptureResult | null>(null);
   const [lastBotId, setLastBotId] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
+  const [visible, setVisible] = useState(true);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -39,6 +40,24 @@ export function HudApp() {
     const timer = setInterval(check, 5_000);
     return () => clearInterval(timer);
   }, [snapshot?.at]);
+
+  useEffect(() => {
+    if (!bridge || !snapshot || snapshot.prefs.autoHide === "off" || !visible) return;
+    const delay = snapshot.prefs.autoHide === "5m" ? 5 * 60_000 : snapshot.prefs.autoHide === "15m" ? 15 * 60_000 : 30 * 60_000;
+    let timer: ReturnType<typeof setTimeout>;
+    const arm = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => bridge.intent({ type: "toggle", visible: false }), delay);
+    };
+    arm();
+    window.addEventListener("pointerdown", arm);
+    window.addEventListener("keydown", arm);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", arm);
+      window.removeEventListener("keydown", arm);
+    };
+  }, [bridge, snapshot?.prefs.autoHide, visible]);
 
   const showNotice = useCallback((next: Notice, timeout = 5_000) => {
     if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -77,8 +96,9 @@ export function HudApp() {
       const parsed = hudSnapshotOrNull(value);
       if (parsed) applySnapshot(parsed);
     });
-    const offVisibility = bridge.onVisibility((visible) => {
-      if (!visible) {
+    const offVisibility = bridge.onVisibility((next) => {
+      setVisible(next);
+      if (!next) {
         dispatchUi({ type: "reset" });
         setTail(null);
         setCaptureMenu(false);
@@ -226,7 +246,7 @@ export function HudApp() {
   }
 
   const sorted = sortHudBots(snapshot.bots, snapshot.notifications);
-  const { shown } = hudRailBots(sorted);
+  const { shown } = hudRailBots(sorted, snapshot.prefs.botLimit);
   const selectedBot = snapshot.bots.find((bot) => bot.id === (ui.botId ?? lastBotId ?? shown[0]?.id ?? "")) ?? shown[0] ?? null;
   const previewBot = ui.previewBotId ? snapshot.bots.find((bot) => bot.id === ui.previewBotId) ?? null : null;
   const detail = ui.notificationId ? snapshot.notifications.find((entry) => entry.id === ui.notificationId) ?? null : null;

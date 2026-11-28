@@ -47,8 +47,7 @@ const subscriberCount = (channel) => listeners.get(channel)?.size ?? 0;
 test("exposes the full local-shell bridge on window.ogb", () => {
   assert.equal(exposed.name, "ogb");
   assert.equal(typeof exposed.api, "object");
-  assert.equal(typeof exposed.api.onOpenAppSettings, "function");
-});
+  assert.equal(typeof exposed.api.onOpenAppSettings, "function");});
 
 test("openLogsFolder asks main for its own logs folder and names no path", async () => {
   const before = invocations.length;
@@ -150,3 +149,16 @@ test("a Cloud link arriving before React subscriptions is delivered exactly once
   assert.deepEqual(calls, ["cloud"], "later subscriptions must not reopen Settings");
   late();
 });
+
+test("the HUD rail button asks main to minimize the app and show the HUD", async () => {
+  invocations.length = 0;
+  await exposed.api.hud.minimizeAndShow();
+  assert.deepEqual(invocations.at(-1), ["hud:minimize-and-show"]);
+  await exposed.api.hud.setPrefs({ muted: true });
+  assert.deepEqual(invocations.at(-1), ["hud:set-prefs", { muted: true }]);
+  await exposed.api.hud.resetPrefs();
+  assert.deepEqual(invocations.at(-1), ["hud:reset-prefs"]);
+  await exposed.api.hud.displays();
+  assert.deepEqual(invocations.at(-1), ["hud:displays"]);
+});
+

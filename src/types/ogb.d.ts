@@ -472,10 +472,16 @@ export type AndroidDeviceInput =
 export interface HudHostBridge {
   publish(snapshot: import("../../shared/bot-hud").HudSnapshot): void;
   toggle(visible?: boolean): Promise<boolean>;
+  minimizeAndShow(): Promise<boolean>;
+  prefs(): Promise<{ prefs: import("../../shared/bot-hud").HudPrefs; displays: import("../../shared/bot-hud").HudDisplay[]; shortcut: { ok: boolean; accelerator: string | null; fallbackUsed: boolean; reason: string | null } | null }>;
+  setPrefs(patch: Partial<import("../../shared/bot-hud").HudPrefs>): Promise<import("../../shared/bot-hud").HudPrefsResult>;
+  resetPrefs(): Promise<import("../../shared/bot-hud").HudPrefsResult>;
+  displays(): Promise<import("../../shared/bot-hud").HudDisplay[]>;
   visible(): boolean;
   onIntent(callback: (intent: import("../../shared/bot-hud").HudIntent) => void): () => void;
   onVisibility(callback: (visible: boolean) => void): () => void;
   onRequestState?(callback: () => void): () => void;
+  onPrefs?(callback: (prefs: import("../../shared/bot-hud").HudPrefs) => void): () => void;
   sendThread(tail: import("../../shared/bot-hud").HudThreadTail): void;
   sendThreadPatch(patch: { threadId: string; tail: import("../../shared/bot-hud").HudThreadTail }): void;
   notice(notice: { kind: "error" | "info"; message: string }): void;

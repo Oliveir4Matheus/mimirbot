@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { createBotHudWindow } from "./bot-hud-window.mjs";
 
-function harness({ platform = "linux", displays } = {}) {
+function harness({ platform = "linux", displays, monitor, mainBounds } = {}) {
   const sent = [];
   const listeners = new Map();
   class FakeWindow {
@@ -40,6 +40,8 @@ function harness({ platform = "linux", displays } = {}) {
   const screen = {
     getAllDisplays: () => displays ?? [{ id: 1, workArea: area }],
     getPrimaryDisplay: () => (displays ?? [{ id: 1, workArea: area }])[0],
+    getDisplayMatching: (bounds) => (displays ?? [{ id: 1, workArea: area }]).find((display) =>
+      bounds.x >= display.workArea.x && bounds.x < display.workArea.x + display.workArea.width) ?? (displays ?? [{ id: 1, workArea: area }])[0],
   };
   const hud = createBotHudWindow({
     BrowserWindow: FakeWindow,
@@ -47,6 +49,8 @@ function harness({ platform = "linux", displays } = {}) {
     rendererOrigin: "http://127.0.0.1:8799",
     preloadPath: "/tmp/preload-hud.cjs",
     platform,
+    monitor,
+    mainBounds,
   });
   return { hud, FakeWindow, sent, listeners };
 }
@@ -116,4 +120,16 @@ test("an empty display set still yields valid geometry", () => {
   const { hud } = harness({ displays: [] });
   const bounds = hud.bounds();
   assert.ok(bounds.width > 0 && bounds.height > 0);
+});
+
+test("the monitor preference chooses a display, follows the app window, or falls back", () => {
+  const first = { id: 1, workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
+  const second = { id: 2, workArea: { x: 1920, y: 0, width: 1280, height: 1024 } };
+  const chosen = harness({ displays: [first, second], monitor: () => "display:2" });
+  assert.equal(chosen.hud.display()?.id, 2);
+  const following = harness({ displays: [first, second], monitor: () => "follow", mainBounds: () => ({ x: 2000, y: 10, width: 800, height: 600 }) });
+  assert.equal(following.hud.display()?.id, 2);
+  const missing = harness({ displays: [first, second], monitor: () => "display:99" });
+  assert.equal(missing.hud.display()?.id, 1);
+  assert.equal(harness({ displays: [first, second], monitor: () => "primary" }).hud.display()?.id, 1);
 });

@@ -35,7 +35,8 @@ import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
 import { createBotHudWindow } from "./bot-hud-window.mjs";
 import { installBotHudIpc } from "./bot-hud-ipc.mjs";
 import { captureDisplay } from "./bot-hud-capture.mjs";
-import { HUD_ACCELERATOR, HUD_CAPTURE_ACCELERATOR, registerHudShortcut, unregisterHudShortcuts } from "./bot-hud-shortcut.mjs";
+import { createBotHudPrefs, parseBotHudPrefs } from "./bot-hud-prefs.mjs";
+import { HUD_ACCELERATOR, HUD_ACCELERATOR_FALLBACK, HUD_CAPTURE_ACCELERATOR, registerHudShortcut, unregisterHudShortcuts } from "./bot-hud-shortcut.mjs";
 import { createStartupScreen } from "./startup-screen.mjs";
 import { createSystemTray } from "./system-tray.mjs";
 import { createLendingIndicator } from "./lending-indicator.mjs";
@@ -1315,6 +1316,85 @@ let botHud = null;
 let botHudIpc = null;
 let botHudShortcut = null;
 let botHudCaptureAccelerator = null;
+let botHudPrefsStore = null;
+
+function botHudPrefs() {
+  return botHudPrefsStore ??= createBotHudPrefs(jsonFile(path.join(app.getPath("userData"), "bot-hud.json")));
+}
+
+function hudDisplays() {
+  let primaryId = null;
+  try {
+    primaryId = screen.getPrimaryDisplay()?.id ?? null;
+  } catch {}
+  return (screen.getAllDisplays?.() ?? []).map((display, index) => ({
+    id: display.id,
+    label: display.label || `Display ${index + 1}`,
+    primary: display.id === primaryId,
+    width: display.size?.width ?? display.bounds?.width ?? 0,
+    height: display.size?.height ?? display.bounds?.height ?? 0,
+    scaleFactor: display.scaleFactor || 1,
+  }));
+}
+
+function applyHudPrefs(prefs) {
+  botHud?.applyBounds();
+  botHud?.send("hud:prefs", prefs);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("hud:prefs-changed", prefs);
+  refreshApplicationMenu();
+}
+
+function installHudShortcut(accelerator) {
+  const result = registerHudShortcut({
+    globalShortcut,
+    accelerator,
+    fallback: accelerator === HUD_ACCELERATOR ? HUD_ACCELERATOR_FALLBACK : null,
+    onToggle: () => { toggleBotHud(); },
+  });
+  botHudShortcut = result;
+  botHud?.setShortcut(result);
+  return result;
+}
+
+function setBotHudPrefs(patch) {
+  const current = botHudPrefs().get();
+  const candidate = parseBotHudPrefs({ ...current, ...(patch && typeof patch === "object" && !Array.isArray(patch) ? patch : {}) });
+  if (candidate.shortcut !== current.shortcut) {
+    const previous = botHudShortcut?.accelerator;
+    unregisterHudShortcuts(globalShortcut, [previous]);
+    const trial = installHudShortcut(candidate.shortcut);
+    if (!trial.ok) {
+      installHudShortcut(current.shortcut);
+      return { prefs: current, shortcut: botHudShortcut, error: "shortcut-conflict" };
+    }
+  }
+  const saved = botHudPrefs().set(candidate);
+  applyHudPrefs(saved);
+  return { prefs: saved, shortcut: botHudShortcut };
+}
+
+function resetBotHudPrefs() {
+  unregisterHudShortcuts(globalShortcut, [botHudShortcut?.accelerator]);
+  installHudShortcut(HUD_ACCELERATOR);
+  const saved = botHudPrefs().reset();
+  applyHudPrefs(saved);
+  return { prefs: saved, shortcut: botHudShortcut };
+}
+
+function minimizeAndShowBotHud() {
+  if (!botHudAvailable()) return false;
+  try {
+    const hud = ensureBotHud();
+    if (!hud) return false;
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
+    hud.show({ focus: true });
+    refreshApplicationMenu();
+    return true;
+  } catch (error) {
+    slog(`bot hud minimize-and-show failed: ${error?.message ?? error}`);
+    return false;
+  }
+}
 
 function botHudAvailable() {
   try {
@@ -1343,6 +1423,8 @@ function ensureBotHud() {
     preloadPath: path.join(__dirname, "preload-hud.cjs"),
     platform: process.platform,
     additionalArguments: linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [],
+    monitor: () => botHudPrefs().get().monitor,
+    mainBounds: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null),
     log: (message) => slog(message),
   });
   botHud.onVisibility((visible) => {
@@ -1350,6 +1432,7 @@ function ensureBotHud() {
     refreshApplicationMenu();
   });
   if (botHudShortcut) botHud.setShortcut(botHudShortcut);
+  botHud.send("hud:prefs", botHudPrefs().get());
   botHudIpc ??= installBotHudIpc({
     ipcMain,
     hud: botHud,
@@ -1401,6 +1484,11 @@ async function captureForBotHud(mode) {
 
 function installBotHudBridgeIpc() {
   ipcMain.handle("hud:toggle", localOnly("hud:toggle", (event, visible) => (senderIsLocal(event) ? toggleBotHud(visible) : false)));
+  ipcMain.handle("hud:minimize-and-show", localOnly("hud:minimize-and-show", (event) => (senderIsLocal(event) ? minimizeAndShowBotHud() : false)));
+  ipcMain.handle("hud:prefs", localOnly("hud:prefs", (event) => (senderIsLocal(event) ? { prefs: botHudPrefs().get(), displays: hudDisplays(), shortcut: botHudShortcut } : null)));
+  ipcMain.handle("hud:set-prefs", localOnly("hud:set-prefs", (event, patch) => (senderIsLocal(event) ? setBotHudPrefs(patch) : null)));
+  ipcMain.handle("hud:reset-prefs", localOnly("hud:reset-prefs", (event) => (senderIsLocal(event) ? resetBotHudPrefs() : null)));
+  ipcMain.handle("hud:displays", localOnly("hud:displays", (event) => (senderIsLocal(event) ? hudDisplays() : [])));
   ipcMain.on("hud:visible", (event) => {
     event.returnValue = senderIsLocal(event) ? botHud?.isVisible() === true : false;
   });
@@ -1408,11 +1496,8 @@ function installBotHudBridgeIpc() {
 
 function installBotHudShortcuts() {
   if (!botHudAvailable()) return;
-  botHudShortcut = registerHudShortcut({
-    globalShortcut,
-    onToggle: () => { toggleBotHud(); },
-  });
-  botHud?.setShortcut(botHudShortcut);
+  const prefs = botHudPrefs().get();
+  botHudShortcut = installHudShortcut(prefs.shortcut);
   try {
     botHudCaptureAccelerator = globalShortcut.register(HUD_CAPTURE_ACCELERATOR, () => {
       const hud = ensureBotHud();
@@ -3349,6 +3434,13 @@ app.whenReady().then(async () => {
   startUpdater();
   refreshApplicationMenu();
   installBotHudShortcuts();
+  if (botHudPrefs().get().startWithApp && botHudAvailable()) {
+    try {
+      ensureBotHud()?.show({ focus: false });
+    } catch (error) {
+      slog(`bot hud start failed: ${error?.message ?? error}`);
+    }
+  }
   const recalculateHud = () => botHud?.applyBounds();
   screen.on("display-added", recalculateHud);
   screen.on("display-removed", recalculateHud);
@@ -3392,6 +3484,11 @@ app.on("before-quit", (e) => {
   desktopShutdownStarted = true;
   unregisterHudShortcuts(globalShortcut, [botHudShortcut?.accelerator, botHudCaptureAccelerator]);
   ipcMain.removeHandler("hud:toggle");
+  ipcMain.removeHandler("hud:minimize-and-show");
+  ipcMain.removeHandler("hud:prefs");
+  ipcMain.removeHandler("hud:set-prefs");
+  ipcMain.removeHandler("hud:reset-prefs");
+  ipcMain.removeHandler("hud:displays");
   ipcMain.removeAllListeners("hud:visible");
   botHudIpc?.dispose();
   botHudIpc = null;

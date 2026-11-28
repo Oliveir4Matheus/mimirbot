@@ -535,6 +535,7 @@ export type AppSettingsSection =
   | "cloudAccount"
   | "updates"
   | "appearance"
+  | "hud"
   | "experimental"
   | "connections"
   | "decisionModel"

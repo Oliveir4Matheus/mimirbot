@@ -113,6 +113,11 @@ const bridge = {
   hud: isLocalPage ? {
     publish: (snapshot) => ipcRenderer.send("hud:publish", snapshot),
     toggle: (visible) => ipcRenderer.invoke("hud:toggle", visible),
+    minimizeAndShow: () => ipcRenderer.invoke("hud:minimize-and-show"),
+    prefs: () => ipcRenderer.invoke("hud:prefs"),
+    setPrefs: (patch) => ipcRenderer.invoke("hud:set-prefs", patch),
+    resetPrefs: () => ipcRenderer.invoke("hud:reset-prefs"),
+    displays: () => ipcRenderer.invoke("hud:displays"),
     visible: () => ipcRenderer.sendSync("hud:visible") === true,
     onIntent: (cb) => {
       const handler = (_event, intent) => cb(intent);
@@ -123,6 +128,11 @@ const bridge = {
       const handler = (_event, visible) => cb(visible === true);
       ipcRenderer.on("hud:visibility", handler);
       return () => ipcRenderer.removeListener("hud:visibility", handler);
+    },
+    onPrefs: (cb) => {
+      const handler = (_event, prefs) => cb(prefs);
+      ipcRenderer.on("hud:prefs-changed", handler);
+      return () => ipcRenderer.removeListener("hud:prefs-changed", handler);
     },
     onRequestState: (cb) => {
       const handler = () => cb();

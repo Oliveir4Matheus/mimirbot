@@ -53,6 +53,20 @@ describe("HUD snapshot", () => {
     expect(snapshot.prefs.botLimit).toBe(6);
   });
 
+  it("projects only the bots the person kept in the HUD", () => {
+    const snapshot = buildHudSnapshot({
+      state: state({ bots: [bot(), bot({ id: "scout", name: "Scout", threadId: "t-scout" })] }),
+      seq: 2,
+      visible: true,
+      authority: true,
+      locale: "en",
+      skin: "default",
+      prefs: { monitor: "primary", startWithApp: true, autoHide: "15m", shortcut: "CommandOrControl+Alt+M", botLimit: 9, botIds: ["scout"], muted: true },
+    });
+    expect(snapshot.bots.map((candidate) => candidate.id)).toEqual(["scout"]);
+    expect(snapshot.prefs).toMatchObject({ startWithApp: true, autoHide: "15m", botLimit: 9, muted: true });
+  });
+
   it("counts unread notifications per bot and marks delivery", () => {
     const snapshot = buildHudSnapshot({
       state: state({

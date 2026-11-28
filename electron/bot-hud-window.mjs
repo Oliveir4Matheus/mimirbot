@@ -1,4 +1,4 @@
-import { hudSurfaceBounds, pickHudDisplay } from "./bot-hud-bounds.mjs";
+import { hudSurfaceBounds } from "./bot-hud-bounds.mjs";
 
 const HUD_URL_PATH = "/hud.html";
 
@@ -13,6 +13,8 @@ export function createBotHudWindow({
   preloadPath,
   platform = process.platform,
   additionalArguments = [],
+  monitor = () => "primary",
+  mainBounds = () => null,
   log = () => {},
 }) {
   const listeners = new Set();
@@ -45,7 +47,18 @@ export function createBotHudWindow({
 
   function display() {
     try {
-      return pickHudDisplay(screen.getAllDisplays?.() ?? [], screen.getPrimaryDisplay?.()?.id);
+      const mode = monitor();
+      const displays = screen.getAllDisplays?.() ?? [];
+      const primary = screen.getPrimaryDisplay?.() ?? displays[0] ?? { workArea: { x: 0, y: 0, width: 1920, height: 1080 } };
+      if (mode === "follow") {
+        const bounds = mainBounds();
+        if (bounds && typeof screen.getDisplayMatching === "function") return screen.getDisplayMatching(bounds);
+      }
+      if (typeof mode === "string" && mode.startsWith("display:")) {
+        const id = Number(mode.slice("display:".length));
+        return displays.find((candidate) => candidate.id === id) ?? primary;
+      }
+      return primary;
     } catch {
       return null;
     }
