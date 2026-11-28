@@ -76,7 +76,7 @@ export function remoteClipboardWriteAllowed(permission, requestingUrlOrOrigin, a
  *   computer's and the active remote server's.
  */
 export function appPermissionHandlers({ rendererOrigin, mainContents, cloudHomeOrigin, cloudHomeRestoring = () => null, activeRemoteOrigin = () => null,
-  activeRemoteMicrophone = () => false, askRemoteMicrophone = () => null, homeOrigin = () => null }) {
+  activeRemoteMicrophone = () => false, askRemoteMicrophone = () => null, homeOrigin = () => null, hudContents = () => null }) {
   // Notifications for the main window's main frame on `origin`: My Cloud as home, or the remote server the person
   // switched to (Settings → Notifications there has no browser site settings to fall back on).
   const notifiesAs = (origin, contents, permission, requesting, details) => {
@@ -93,6 +93,9 @@ export function appPermissionHandlers({ rendererOrigin, mainContents, cloudHomeO
     (remoteClipboardWriteAllowed(permission, requesting, activeRemoteOrigin(), details) ||
       remoteClipboardWriteAllowed(permission, requesting, cloudHomeOrigin(), details));
   const allowed = (contents, permission, requesting, details) =>
+    // The HUD's page is this app's own origin but has no business with camera, microphone, clipboard or its own
+    // notifications: the main renderer is the only surface that speaks for the person.
+    contents === hudContents() ? false :
     appPermissionAllowed(permission, requesting, rendererOrigin(), details) ||
     (asksAsCloud(contents, permission, requesting, details) && mainFrameMicrophoneAllowed(permission, requesting, cloudHomeOrigin(), details)) ||
     (asksAsRemote(contents, permission, requesting, details) && activeRemoteMicrophone() === true) ||

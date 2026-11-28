@@ -120,8 +120,25 @@ test("fails closed on unparsable or opaque origins", () => {
   assert.equal(appPermissionAllowed("notifications", "javascript:alert(1)", LOCAL_ORIGIN), false);
 });
 
-const CLOUD = "https://omb-u-0123456789ab.mimirbot.invalid";
-function cloudFixture({ home = CLOUD } = {}) {
+const HUD = "http://127.0.0.1:5199/hud.html";
+test("the HUD page gets no permission even though it shares the app's origin", () => {
+  const main = { getURL: () => LOCAL_PAGE };
+  const hud = { getURL: () => HUD };
+  const handlers = appPermissionHandlers({
+    rendererOrigin: () => LOCAL_ORIGIN,
+    mainContents: () => main,
+    cloudHomeOrigin: () => null,
+    hudContents: () => hud,
+  });
+  for (const permission of ["notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen"]) {
+    let granted;
+    handlers.request(hud, permission, (value) => { granted = value; }, { requestingUrl: HUD, isMainFrame: true });
+    assert.equal(granted, false, permission);
+    assert.equal(handlers.check(hud, permission, LOCAL_ORIGIN, { requestingUrl: HUD, isMainFrame: true }), false, permission);
+  }
+});
+
+const CLOUD = "https://omb-u-0123456789ab.mimirbot.invalid";function cloudFixture({ home = CLOUD } = {}) {
   const main = { getURL: () => `${CLOUD}/chat?botId=bot-1` };
   const state = { home, main, remote: false };
   const handlers = appPermissionHandlers({
