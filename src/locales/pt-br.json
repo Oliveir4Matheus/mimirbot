@@ -7187,5 +7187,6 @@
   "hud.settings.muteHint": "Continuar acumulando badges sem o pulso de nova notificação.",
   "hud.settings.openNotifications": "Abrir configurações de notificações",
   "hud.settings.reset": "Restaurar padrões",
-  "hud.settings.resetDone": "Configurações do HUD restauradas."
+  "hud.settings.resetDone": "Configurações do HUD restauradas.",
+  "hud.settings.monitor.missing": "Monitor indisponível"
 }

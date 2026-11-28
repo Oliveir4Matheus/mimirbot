@@ -152,6 +152,9 @@ export function BotHudSettings() {
             >
               <option value="primary">{t("hud.settings.monitor.primary")}</option>
               <option value="follow">{t("hud.settings.monitor.follow")}</option>
+              {prefs.monitor.startsWith("display:") && !displays.some((display) => `display:${display.id}` === prefs.monitor) && (
+                <option value={prefs.monitor}>{t("hud.settings.monitor.missing")}</option>
+              )}
               {displays.map((display) => (
                 <option key={display.id} value={`display:${display.id}`}>
                   {display.label}{display.primary ? ` · ${t("hud.settings.monitor.primaryTag")}` : ""} · {display.width}×{display.height}

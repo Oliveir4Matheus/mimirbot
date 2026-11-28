@@ -7588,5 +7588,6 @@
   "hud.settings.muteHint": "Keep collecting badges without the new-notification pulse.",
   "hud.settings.openNotifications": "Open notification settings",
   "hud.settings.reset": "Reset to defaults",
-  "hud.settings.resetDone": "HUD settings restored to their defaults."
+  "hud.settings.resetDone": "HUD settings restored to their defaults.",
+  "hud.settings.monitor.missing": "Unavailable display"
 }

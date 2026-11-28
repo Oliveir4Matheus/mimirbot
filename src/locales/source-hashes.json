@@ -26193,7 +26193,8 @@
       "hud.settings.muteHint": "623f278d8f473bc800601181e196469107f5aae5b2c534dc7cf450b1f8b07721",
       "hud.settings.openNotifications": "c6885c8ebcb22d112322a0c0f644efc40dc07a6207068b69ed25503ca45b092f",
       "hud.settings.reset": "e240e635ff6dce4ff2ac0b90a84889cff420f2c9a56014543e78f366681820db",
-      "hud.settings.resetDone": "bd88c7deebd9920e64d97ae076471b3b196196a1216ef46a6287366ae671cc72"
+      "hud.settings.resetDone": "bd88c7deebd9920e64d97ae076471b3b196196a1216ef46a6287366ae671cc72",
+      "hud.settings.monitor.missing": "7e544d048c5d59dcca9b1f00994049bd4124bc4116ce4bfdd2d235223db35c12"
     },
     "zh": {
       "highlevel.unavailable": "87b8ac7f7610e6dd69f520bc59058fd92f307b9f4bcf804075f25d08bcaa7533",
