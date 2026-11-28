@@ -2,6 +2,7 @@ import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent } from "r
 import { RotateCcw } from "lucide-react";
 
 import { useStore, type Bot } from "@/state/store";
+import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import type { LocaleKey } from "@/locales";
@@ -69,6 +70,7 @@ export function acceleratorFromKeyboard(event: {
 
 export function BotHudSettings() {
   const { state, dispatch } = useStore();
+  const { capabilities } = useDesktopCapabilities();
   const bridge = window.ogb?.hud;
   const [prefs, setPrefs] = useState<HudPrefs | null>(null);
   const [displays, setDisplays] = useState<HudDisplay[]>([]);
@@ -91,7 +93,7 @@ export function BotHudSettings() {
     return off;
   }, [bridge]);
 
-  if (!bridge) {
+  if (!bridge || capabilities.botHud?.available === false) {
     return <Card title={t("settings.section.hud")} subtitle={t("hud.settings.unavailable")} />;
   }
   if (!prefs) {
@@ -157,7 +159,7 @@ export function BotHudSettings() {
               )}
               {displays.map((display) => (
                 <option key={display.id} value={`display:${display.id}`}>
-                  {display.label}{display.primary ? ` · ${t("hud.settings.monitor.primaryTag")}` : ""} · {display.width}×{display.height}
+                  {display.label || t("hud.settings.displayFallback", { n: display.index })}{display.primary ? ` · ${t("hud.settings.monitor.primaryTag")}` : ""} · {display.width}×{display.height}
                 </option>
               ))}
             </Select>

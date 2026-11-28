@@ -7195,5 +7195,7 @@
   "hud.conversation.loading": "Carregando conversa…",
   "hud.wayland.edge": "No Wayland, o compositor decide onde o HUD fica; a borda e o sempre no topo são best effort.",
   "hud.capture.reason.headless": "A captura de tela precisa de uma sessão de desktop ativa.",
-  "hud.capture.reason.unsupported": "A captura de tela não é suportada nesta plataforma."
+  "hud.capture.reason.unsupported": "A captura de tela não é suportada nesta plataforma.",
+  "hud.settings.displayFallback": "Monitor {n}",
+  "hud.positioning.failed": "O gerenciador de janelas não posicionou o HUD; ele pode flutuar."
 }

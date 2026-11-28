@@ -503,6 +503,7 @@ export interface HudPageBridge {
   onCaptureRequest(callback: (mode: "area" | "screen") => void): () => void;
   onShortcut(callback: (result: { ok: boolean; accelerator: string | null; fallbackUsed: boolean; reason: string | null }) => void): () => void;
   onNotice(callback: (notice: { kind: "error" | "info"; message: string }) => void): () => void;
+  onWarning(callback: (warning: { code: string }) => void): () => void;
   intent(intent: import("../../shared/bot-hud").HudIntent): void;
   setSurfaces(surfaces: { dock?: boolean; preview?: boolean; conversation?: boolean }): void;
   setInteractive(interactive: boolean): void;

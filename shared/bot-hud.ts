@@ -45,7 +45,9 @@ export const HUD_PREFS: HudPrefs = {
 
 export interface HudDisplay {
   id: number;
+  /** Empty when the OS has no display name; the renderer supplies a localized fallback. */
   label: string;
+  index: number;
   primary: boolean;
   width: number;
   height: number;
@@ -61,7 +63,6 @@ export interface HudPrefsResult {
 export type HudSession = "x11" | "wayland" | "headless" | "unknown" | "other";
 
 export interface HudPlatform {
-  os: "linux" | "win32" | "darwin" | "other";
   session: HudSession;
   /** False on Wayland: the compositor may ignore the edge and always-on-top hints. */
   edgePinned: boolean;
@@ -69,7 +70,6 @@ export interface HudPlatform {
 
 export interface HudCaptureAvailability {
   available: boolean;
-  wayland: boolean;
   reason?: "headless" | "unsupported" | "permission";
 }
 

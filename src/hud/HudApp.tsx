@@ -72,10 +72,10 @@ export function HudApp() {
 
   const warnedWayland = useRef(false);
   useEffect(() => {
-    if (!snapshot || snapshot.platform.session !== "wayland" || warnedWayland.current) return;
+    if (!snapshot || snapshot.platform.session !== "wayland" || snapshot.platform.edgePinned || warnedWayland.current) return;
     warnedWayland.current = true;
     showNotice({ kind: "info", message: t("hud.wayland.edge") }, 8_000);
-  }, [showNotice, snapshot?.platform.session]);
+  }, [showNotice, snapshot?.platform.edgePinned, snapshot?.platform.session]);
 
   const startCapture = useCallback(async (mode: "area" | "screen") => {
     setCaptureMenu(false);
@@ -140,6 +140,9 @@ export function HudApp() {
     const offNotice = bridge.onNotice((value) => {
       if (value && typeof value.message === "string") showNotice({ kind: value.kind === "error" ? "error" : "info", message: value.message });
     });
+    const offWarning = bridge.onWarning?.((warning) => {
+      if (warning?.code === "positioning") showNotice({ kind: "error", message: t("hud.positioning.failed") }, 8_000);
+    }) ?? (() => {});
     function applySnapshot(next: HudSnapshot) {
       setSnapshot(next);
       setLocale(next.locale);
@@ -154,6 +157,7 @@ export function HudApp() {
       offCapture();
       offShortcut();
       offNotice();
+      offWarning();
     };
   }, [bridge, showNotice]);
 

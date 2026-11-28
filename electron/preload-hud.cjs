@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("ogbHud", {
   onThread: (callback) => subscribe("hud:thread", callback),
   onCaptureRequest: (callback) => subscribe("hud:capture-request", callback),
   onShortcut: (callback) => subscribe("hud:shortcut", callback),
+  onWarning: (callback) => subscribe("hud:warning", callback),
   onNotice: (callback) => subscribe("hud:notice", callback),
   intent: (intent) => ipcRenderer.send("hud:intent", intent),
   setSurfaces: (surfaces) => ipcRenderer.send("hud:surfaces", surfaces),

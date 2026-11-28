@@ -22,7 +22,8 @@ export function chooseCaptureSource(sources, displayId) {
   return { source: list[0] ?? null, exact: false };
 }
 
-export async function captureDisplay({ desktopCapturer, display, wait = null }) {  if (!desktopCapturer || typeof desktopCapturer.getSources !== "function") {
+export async function captureDisplay({ desktopCapturer, display, wait = null }) {
+  if (!desktopCapturer || typeof desktopCapturer.getSources !== "function") {
     throw new HudCaptureError("unavailable", "Screen capture is not available in this session.");
   }
   if (wait) await wait;

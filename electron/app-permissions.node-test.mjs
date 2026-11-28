@@ -138,7 +138,8 @@ test("the HUD page gets no permission even though it shares the app's origin", (
   }
 });
 
-const CLOUD = "https://omb-u-0123456789ab.mimirbot.invalid";function cloudFixture({ home = CLOUD } = {}) {
+const CLOUD = "https://omb-u-0123456789ab.mimirbot.invalid";
+function cloudFixture({ home = CLOUD } = {}) {
   const main = { getURL: () => `${CLOUD}/chat?botId=bot-1` };
   const state = { home, main, remote: false };
   const handlers = appPermissionHandlers({

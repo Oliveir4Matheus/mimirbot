@@ -122,8 +122,8 @@ export function buildHudSnapshot({
   locale,
   skin,
   prefs = HUD_PREFS,
-  platform = { os: "linux", session: "x11", edgePinned: true },
-  capture = { available: true, wayland: false },
+  platform = { session: "x11", edgePinned: true },
+  capture = { available: true },
 }: {
   state: AppState;
   seq: number;

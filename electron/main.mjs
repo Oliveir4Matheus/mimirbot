@@ -36,6 +36,7 @@ import { createBotHudWindow } from "./bot-hud-window.mjs";
 import { installBotHudIpc } from "./bot-hud-ipc.mjs";
 import { captureDisplay, captureWithHudAndMainHidden } from "./bot-hud-capture.mjs";
 import { createBotHudPrefs, parseBotHudPrefs } from "./bot-hud-prefs.mjs";
+import { publicHudDisplays } from "./bot-hud-displays.mjs";
 import { HUD_ACCELERATOR, HUD_ACCELERATOR_FALLBACK, HUD_CAPTURE_ACCELERATOR, registerHudShortcut, unregisterHudShortcuts } from "./bot-hud-shortcut.mjs";
 import { createStartupScreen } from "./startup-screen.mjs";
 import { createSystemTray } from "./system-tray.mjs";
@@ -118,7 +119,7 @@ import { createCompanyBackups } from "./company-backups.mjs";
 import { createCompanyBackupSchedule } from "./company-backup-schedule.mjs";
 import { installServerSessions, reportOwnListeners } from "./server-session.mjs";
 
-const { desktopCapabilities, linuxSession, localComputerReady, nativeDesktopActions } = capabilitiesModule;
+const { desktopCapabilities, hudSession, localComputerReady, nativeDesktopActions } = capabilitiesModule;
 const nativeActions = nativeDesktopActions(process.platform);
 const require = createRequire(import.meta.url);
 const { createDisplayMediaGuard, invokeDisplayMediaCallback, selectCaptureSource } = require(
@@ -1327,14 +1328,7 @@ function hudDisplays() {
   try {
     primaryId = screen.getPrimaryDisplay()?.id ?? null;
   } catch {}
-  return (screen.getAllDisplays?.() ?? []).map((display, index) => ({
-    id: display.id,
-    label: display.label || `Display ${index + 1}`,
-    primary: display.id === primaryId,
-    width: display.size?.width ?? display.bounds?.width ?? 0,
-    height: display.size?.height ?? display.bounds?.height ?? 0,
-    scaleFactor: display.scaleFactor || 1,
-  }));
+  return publicHudDisplays(screen.getAllDisplays?.() ?? [], primaryId);
 }
 
 function applyHudPrefs(prefs) {
@@ -1423,7 +1417,7 @@ function ensureBotHud() {
     preloadPath: path.join(__dirname, "preload-hud.cjs"),
     platform: process.platform,
     additionalArguments: linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [],
-    session: linuxSession(process.platform, process.env),
+    session: hudSession(process.platform, process.env, app.commandLine.getSwitchValue("ozone-platform")),
     monitor: () => botHudPrefs().get().monitor,
     mainBounds: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null),
     log: (message) => slog(message),

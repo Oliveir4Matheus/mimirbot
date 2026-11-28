@@ -17,6 +17,9 @@ vi.mock("@/state/store", async (importOriginal) => ({
   useStore: () => ({ state: { bots: state.bots }, dispatch: vi.fn() }),
 }));
 vi.mock("@/components/Avatar", () => ({ BotAvatar: () => null }));
+vi.mock("@/components/DesktopCapabilities", () => ({
+  useDesktopCapabilities: () => ({ capabilities: { botHud: { available: true } }, ready: true }),
+}));
 
 const prefs: HudPrefs = {
   monitor: "primary",
@@ -43,7 +46,7 @@ beforeEach(() => {
     hud: {
       prefs: async () => ({
         prefs,
-        displays: [{ id: 1, label: "Built-in display", primary: true, width: 1920, height: 1080, scaleFactor: 1 }],
+        displays: [{ id: 1, label: "", index: 1, primary: true, width: 1920, height: 1080, scaleFactor: 1 }],
         shortcut: { ok: true, accelerator: "CommandOrControl+Alt+M", fallbackUsed: false, reason: null },
       }),
       displays: async () => [],
@@ -89,6 +92,6 @@ describe("Settings → HUD", () => {
     const switches = [...host.querySelectorAll('[role="switch"]')];
     expect(switches.some((element) => element.getAttribute("aria-label") === "Show Atlas in the HUD" && element.getAttribute("aria-checked") === "true")).toBe(true);
     expect(switches.some((element) => element.getAttribute("aria-label") === "Show Scout in the HUD" && element.getAttribute("aria-checked") === "false")).toBe(true);
-    expect(host.textContent).toContain("Built-in display");
+    expect(host.textContent).toContain("Display 1");
   });
 });

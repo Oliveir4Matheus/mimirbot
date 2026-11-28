@@ -84,8 +84,8 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   const authority = useOwnerOrAdmin();
   const [visible, setVisible] = useState(() => bridge?.visible() === true);
   const [prefs, setPrefs] = useState<HudPrefs>(HUD_PREFS);
-  const [platform, setPlatform] = useState<HudPlatform>({ os: "linux", session: "x11", edgePinned: true });
-  const [capture, setCapture] = useState<HudCaptureAvailability>({ available: true, wayland: false });
+  const [platform, setPlatform] = useState<HudPlatform>({ session: "x11", edgePinned: true });
+  const [capture, setCapture] = useState<HudCaptureAvailability>({ available: true });
   const [watched, setWatched] = useState<{ botId: string; threadId: string } | null>(null);
   const stateRef = useRef(state);
   const visibleRef = useRef(visible);
@@ -135,13 +135,14 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   useEffect(() => {
     if (!bridge) return;
     void window.ogb?.getCapabilities?.().then((capabilities) => {
-      const session = capabilities.host.session;
-      const os = capabilities.host.platform === "other" ? "other" : capabilities.host.platform;
-      const captureAvailable = os === "win32" || (os === "linux" && session !== "headless");
-      setPlatform({ os, session, edgePinned: os === "win32" || session === "x11" });
+      const botHud = capabilities.botHud;
+      const session = botHud?.session ?? capabilities.host.session;
+      const captureAvailable = botHud
+        ? botHud.capture !== "none"
+        : capabilities.host.platform === "win32" || (capabilities.host.platform === "linux" && session !== "headless");
+      setPlatform({ session, edgePinned: botHud?.edgePinned ?? (session === "x11" || capabilities.host.platform === "win32") });
       setCapture({
         available: captureAvailable,
-        wayland: session === "wayland",
         ...(captureAvailable ? {} : { reason: session === "headless" ? "headless" : "unsupported" }),
       });
     }).catch(() => {});

@@ -26201,7 +26201,9 @@
       "hud.conversation.loading": "5eb1e4a3be4147b4964ba829c7528392b11575447c73029f1d4a4d898f3a6484",
       "hud.wayland.edge": "a9e50a77b7c439286a3f75f7549fee1cfebcc8f024206dc5b869293a30617877",
       "hud.capture.reason.headless": "a52d19fe9e07aebf3a83db6bb192a4add618625b391513c5bc007cee45998545",
-      "hud.capture.reason.unsupported": "3caf557f23c45722201f4a39f9c774b6f9970506009003c7c560be2d31d9ffc5"
+      "hud.capture.reason.unsupported": "3caf557f23c45722201f4a39f9c774b6f9970506009003c7c560be2d31d9ffc5",
+      "hud.settings.displayFallback": "18820f8c1c10d4caffc72027a66a8240e07bd030189a87c7f3a98c96ff315150",
+      "hud.positioning.failed": "cfb7d84ed0920e7aaf56403ebf257405bb81681376fa9339c27ee9b4efccd7cb"
     },
     "zh": {
       "highlevel.unavailable": "87b8ac7f7610e6dd69f520bc59058fd92f307b9f4bcf804075f25d08bcaa7533",

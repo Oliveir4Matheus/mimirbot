@@ -140,13 +140,14 @@ function PlanRing({ provider, onOpen }: { provider: PlanProvider; onOpen: () => 
 
 function BotHudButton() {
   const bridge = window.ogb?.hud;
+  const { capabilities } = useDesktopCapabilities();
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (!bridge) return;
     setVisible(bridge.visible() === true);
     return bridge.onVisibility(setVisible);
   }, [bridge]);
-  if (!bridge || window.ogb?.platform === "darwin") return null;
+  if (!bridge || capabilities.botHud?.available === false || window.ogb?.platform === "darwin") return null;
   const label = t("hud.rail.minimizeAndShow");
   return (
     <RailButton label={label} active={visible} onClick={() => { void bridge.minimizeAndShow(); }}>

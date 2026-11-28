@@ -11,8 +11,8 @@ const now = Date.now();
 const snapshot: HudSnapshot = {
   v: 1, seq: 1, at: now, locale: "en", skin: "midnight", visible: true, authority: true,
   prefs: { monitor: "primary", startWithApp: false, autoHide: "off", shortcut: "CommandOrControl+Alt+M", botLimit: 6, botIds: null, muted: false },
-  platform: { os: "linux", session: "x11", edgePinned: true },
-  capture: { available: true, wayland: false },
+  platform: { session: "x11", edgePinned: true },
+  capture: { available: true },
   bots: [
     { id: "atlas", threadId: "t-atlas", name: "Atlas", title: "Research", color: "blue", modelSelection: { instanceId: "claude", model: "sonnet" }, busy: false, unread: true, unreadNotifications: 1, delivered: false, running: [{ threadId: "t-atlas", title: "Quarterly report", activity: "working", startedAt: now - 30_000, label: "Reading the sources" }] },
     { id: "scout", threadId: "t-scout", name: "Scout", title: "Scouting", color: "green", modelSelection: { instanceId: "claude", model: "haiku" }, unread: false, unreadNotifications: 0, delivered: true, running: [] },
@@ -97,7 +97,7 @@ describe("HudApp", () => {
   });
 
   it("warns once when Wayland cannot pin the edge", async () => {
-    currentSnapshot = { ...snapshot, platform: { os: "linux", session: "wayland", edgePinned: false } };
+    currentSnapshot = { ...snapshot, platform: { session: "wayland", edgePinned: false } };
     const { HudApp } = await import("./HudApp");
     const host = document.createElement("div");
     document.body.append(host);

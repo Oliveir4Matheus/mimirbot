@@ -13,7 +13,6 @@ import { Select } from "./Select";
 
 export { KIND_LOOK } from "./notification-kind-look";
 
-
 interface TitledThread { threadId: string; title: string }
 interface ThreadLookupState {
   bots: Array<{ id: string; threadId: string; tasks?: TitledThread[] }>;

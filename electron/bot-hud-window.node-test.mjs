@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { createBotHudWindow } from "./bot-hud-window.mjs";
 
-function harness({ platform = "linux", displays, monitor, mainBounds, session } = {}) {
+function harness({ platform = "linux", displays, monitor, mainBounds, session, failBounds = false } = {}) {
   const sent = [];
   const listeners = new Map();
   class FakeWindow {
@@ -27,7 +27,7 @@ function harness({ platform = "linux", displays, monitor, mainBounds, session } 
     setAlwaysOnTop() {}
     setVisibleOnAllWorkspaces() {}
     setSkipTaskbar() {}
-    setBounds(bounds) { this.bounds = bounds; }
+    setBounds(bounds) { if (failBounds) throw new Error("no position"); this.bounds = bounds; }
     setSize(width, height) { this.size = { width, height }; }
     show() { this.shown += 1; listeners.get("show")?.(); }
     showInactive() { this.shown += 1; listeners.get("show")?.(); }
@@ -122,6 +122,13 @@ test("an empty display set still yields valid geometry", () => {
   const { hud } = harness({ displays: [] });
   const bounds = hud.bounds();
   assert.ok(bounds.width > 0 && bounds.height > 0);
+});
+
+test("a refused position is reported to the HUD instead of being silent", () => {
+  const { hud, sent } = harness({ failBounds: true });
+  hud.show();
+  hud.setSurfaces({ conversation: true });
+  assert.deepEqual(sent.filter(([channel]) => channel === "hud:warning").at(-1), ["hud:warning", { code: "positioning" }]);
 });
 
 test("Wayland keeps the panel size and leaves placement to the compositor", () => {

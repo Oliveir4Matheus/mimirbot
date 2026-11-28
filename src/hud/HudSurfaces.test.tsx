@@ -21,8 +21,8 @@ function snapshot(overrides: Partial<HudSnapshot> = {}): HudSnapshot {
   return {
     v: 1, seq: 1, at: now, locale: "en", skin: "midnight", visible: true, authority: true,
     prefs: { monitor: "primary", startWithApp: false, autoHide: "off", shortcut: "CommandOrControl+Alt+M", botLimit: 6, botIds: null, muted: false },
-    platform: { os: "linux", session: "x11", edgePinned: true },
-    capture: { available: true, wayland: false },
+    platform: { session: "x11", edgePinned: true },
+    capture: { available: true },
     bots: [
       { id: "atlas", threadId: "t-atlas", name: "Atlas", title: "Research", color: "blue", modelSelection: { instanceId: "claude", model: "sonnet" }, busy: true, unread: true, unreadNotifications: 2, delivered: false, running: [{ threadId: "t-atlas", title: "Quarterly report", activity: "working", startedAt: now - 42_000, label: "Reading the sources" }] },
       { id: "scout", threadId: "t-scout", name: "Scout", title: "Scouting", color: "green", modelSelection: { instanceId: "claude", model: "haiku" }, unread: false, unreadNotifications: 0, delivered: true, running: [] },
@@ -57,7 +57,7 @@ describe("HUD surfaces", () => {
     }));
     const html = renderToStaticMarkup(
       <HudRail
-        snapshot={snapshot({ bots, capture: { available: false, wayland: true, reason: "unsupported" } })}
+        snapshot={snapshot({ bots, capture: { available: false, reason: "unsupported" } })}
         openPanel="rail"
         selectedBotId={null}
         conversationOpen={false}

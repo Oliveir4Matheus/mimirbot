@@ -14,6 +14,7 @@ export function createBotHudWindow({
   platform = process.platform,
   additionalArguments = [],
   session = "x11",
+  backgroundThrottling = true,
   monitor = () => "primary",
   mainBounds = () => null,
   log = () => {},
@@ -26,6 +27,7 @@ export function createBotHudWindow({
     surfaces: { dock: false, preview: false, conversation: false },
     suppressedBy: null,
     shortcut: null,
+    warnedPositioning: false,
   };
 
   const emitVisibility = () => {
@@ -96,6 +98,10 @@ export function createBotHudWindow({
       else state.win.setBounds(next);
     } catch (error) {
       log(`bot hud bounds failed: ${error?.message ?? error}`);
+      if (!state.warnedPositioning) {
+        state.warnedPositioning = true;
+        send("hud:warning", { code: "positioning" });
+      }
     }
   }
 
@@ -124,7 +130,7 @@ export function createBotHudWindow({
         nodeIntegration: false,
         sandbox: true,
         preload: preloadPath,
-        backgroundThrottling: true,
+        backgroundThrottling,
         additionalArguments,
       },
     });
@@ -152,6 +158,9 @@ export function createBotHudWindow({
     win.webContents?.on?.("will-redirect", guard);
     win.webContents?.on?.("will-frame-navigate", (details) => {
       if (details?.isMainFrame === false) details.preventDefault?.();
+    });
+    win.webContents?.on?.("did-finish-load", () => {
+      if (state.warnedPositioning) send("hud:warning", { code: "positioning" });
     });
     win.on?.("closed", () => {
       if (state.win !== win) return;

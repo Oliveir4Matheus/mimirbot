@@ -7596,5 +7596,7 @@
   "hud.conversation.loading": "Loading conversation…",
   "hud.wayland.edge": "On Wayland the compositor decides where the HUD sits; the edge and always-on-top are best effort.",
   "hud.capture.reason.headless": "Screen capture needs an active desktop session.",
-  "hud.capture.reason.unsupported": "Screen capture is not supported on this platform."
+  "hud.capture.reason.unsupported": "Screen capture is not supported on this platform.",
+  "hud.settings.displayFallback": "Display {n}",
+  "hud.positioning.failed": "The window manager would not position the HUD; it may float instead."
 }
