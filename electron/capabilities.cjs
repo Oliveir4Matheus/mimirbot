@@ -112,7 +112,7 @@ function desktopCapabilities({
   homeDir = require("node:os").homedir(),
   // A remote server's page: this computer's screen, voice and local control are never on offer.
   remote = false,
-  ozonePlatform = "",
+  ozonePlatform = process.argv.find((arg) => arg.startsWith("--ozone-platform="))?.slice("--ozone-platform=".length) ?? "",
 } = {}) {
   const hostPlatform = normalizedPlatform(platform);
   const isMac = hostPlatform === "darwin";
