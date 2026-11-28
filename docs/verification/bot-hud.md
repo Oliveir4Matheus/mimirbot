@@ -4,7 +4,9 @@ The Bot HUD is a second Electron `BrowserWindow`, so `control-omb ui` (a headles
 Chrome on the main page) cannot drive it. This recipe runs the real HUD window,
 preload, IPC relay and built `dist/hud.html` with a fixed snapshot, its own
 loopback static server and a temporary `userData` folder. It never starts the
-app's server, reads the person's data or opens a visible window.
+app's server, reads the person's data or opens a window: the HUD is created with
+`show: false` and driven through `webContents`; the script never calls
+`show()`/`showInactive()`.
 
 ## Build and run
 
@@ -22,17 +24,21 @@ The static server sends the HUD's production CSP:
 
 ```
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self';
+img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self';
 object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'
 ```
 
 `style-src 'unsafe-inline'` is required because React and the app's skin tokens
 write inline styles; scripts remain `'self'` and there is no `unsafe-eval`.
+`img-src` allows `https:` so markdown and remote avatars render in the HUD as
+they do in the app. Trade-off: a remote image can reveal the computer's IP and a
+Referer to that host; the HUD has no proxy and `referrer-policy: no-referrer`
+still applies.
 
 ## What it proves
 
-- the HUD loads from the built bundle with its CSP header and no CSP console
-  violation;
+- the HUD window stays hidden while it loads from the built bundle with its CSP
+  header and no CSP console violation;
 - the rail shows the bot order and text status;
 - a bot's dock shows its running turn and only its own notifications;
 - the bell lists every bot oldest first;

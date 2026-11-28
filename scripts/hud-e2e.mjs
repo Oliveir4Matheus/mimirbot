@@ -20,7 +20,7 @@ import { installBotHudIpc } from "../electron/bot-hud-ipc.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(ROOT, "dist");
-const HUD_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const HUD_CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2" };
 const NOW = Date.now();
 
@@ -37,8 +37,8 @@ function snapshot() {
   return {
     v: 1, seq: 1, at: NOW, locale: "en", skin: "midnight", visible: true, authority: true,
     prefs: { monitor: "primary", startWithApp: false, autoHide: "off", shortcut: "CommandOrControl+Alt+M", botLimit: 6, botIds: null, muted: false },
-    platform: { os: "linux", session: "x11", edgePinned: true },
-    capture: { available: true, wayland: false },
+    platform: { session: "x11", edgePinned: true },
+    capture: { available: true },
     bots: [
       {
         id: "atlas", threadId: "t-atlas", name: "Atlas", title: "Research", color: "blue",
@@ -118,6 +118,7 @@ async function main() {
     preloadPath: join(ROOT, "electron", "preload-hud.cjs"),
     platform: process.platform,
     session: "x11",
+    backgroundThrottling: false,
     log: (message) => console.error(message),
   });
   installBotHudIpc({
@@ -128,12 +129,12 @@ async function main() {
     focusMain: () => {},
     capture: async (mode) => ({ dataUrl: "data:image/png;base64,AAAA", width: 10, height: 10, displayName: "Screen", mode }),
   });
-  hud.publish(snapshot());
   const win = hud.ensure();
+  hud.publish(snapshot());
   win.webContents.on("console-message", (_event, level, message) => { if (level >= 2) consoleErrors.push(message); });
   const loaded = new Promise((resolve) => win.webContents.once("did-finish-load", resolve));
-  hud.show({ focus: false });
   await loaded;
+  assert.equal(win.isVisible(), false, "the E2E window must stay hidden");
 
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const waitFor = async (code, timeout = 8_000) => {
@@ -162,7 +163,7 @@ async function main() {
   const rail = await js(`[...document.querySelectorAll("button")].map((b) => b.getAttribute("aria-label")).filter(Boolean)`);
   assert.ok(rail.some((label) => label.startsWith("Atlas") && label.includes("Needs you")));
   assert.ok(rail.some((label) => label.startsWith("Scout") && label.includes("Delivered")));
-  checks.push("rail order and status");
+  checks.push("rail order and status", "window stayed hidden");
 
   await click("Atlas · Needs you · 2 new · Sonnet");
   await waitFor(`document.body.innerText.includes("RUNNING")`);
