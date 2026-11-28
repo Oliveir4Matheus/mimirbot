@@ -35,6 +35,13 @@ describe("HUD UI state", () => {
     expect(reduceHudUi(state, { type: "capture-end" }).capture).toBe(false);
   });
 
+  it("a panel click closes the compact conversation", () => {
+    let state = reduceHudUi(HUD_INITIAL_STATE, { type: "open-conversation", botId: "a", threadId: "t" });
+    state = reduceHudUi(state, { type: "open-bell" });
+    expect(state.conversation).toBeNull();
+    expect(state.panel).toBe("notifications");
+  });
+
   it("surfaces tell the main process how tight the window should be", () => {
     const base = reduceHudUi(HUD_INITIAL_STATE, { type: "preview", botId: "a" });
     expect(hudSurfacesFor(base)).toEqual({ dock: false, preview: true, conversation: false });

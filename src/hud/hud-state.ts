@@ -42,13 +42,13 @@ export type HudUiAction =
 export function reduceHudUi(state: HudUiState, action: HudUiAction): HudUiState {
   switch (action.type) {
     case "open-bot":
-      return { ...state, panel: "bot", botId: action.botId, notificationId: null, detailFrom: null, previewBotId: null };
+      return { ...state, panel: "bot", botId: action.botId, notificationId: null, detailFrom: null, previewBotId: null, conversation: null };
     case "open-bell":
-      return { ...state, panel: "notifications", botId: null, notificationId: null, detailFrom: null, previewBotId: null };
+      return { ...state, panel: "notifications", botId: null, notificationId: null, detailFrom: null, previewBotId: null, conversation: null };
     case "open-bots":
-      return { ...state, panel: "bots", previewBotId: null };
+      return { ...state, panel: "bots", previewBotId: null, conversation: null };
     case "open-detail":
-      return { ...state, panel: "detail", notificationId: action.notificationId, detailFrom: action.from, previewBotId: null };
+      return { ...state, panel: "detail", notificationId: action.notificationId, detailFrom: action.from, previewBotId: null, conversation: null };
     case "back":
       if (state.conversation) return { ...state, conversation: null };
       if (state.panel === "detail") return { ...state, panel: state.detailFrom === "bot" ? "bot" : "notifications", notificationId: null, detailFrom: null };

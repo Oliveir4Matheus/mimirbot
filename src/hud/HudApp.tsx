@@ -251,7 +251,7 @@ export function HudApp() {
   const sendIntent = (intent: HudIntent) => bridge?.intent(intent);
 
   return (
-    <div className="relative flex h-screen w-screen items-stretch justify-end overflow-hidden bg-transparent">
+    <div data-hud-panel={ui.panel} data-hud-conversation={ui.conversation?.threadId ?? ""} className="relative flex h-screen w-screen items-stretch justify-end overflow-hidden bg-transparent">
       {captureShot && (
         <HudCaptureOverlay
           shot={captureShot.shot}
