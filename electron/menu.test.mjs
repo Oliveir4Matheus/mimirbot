@@ -74,6 +74,22 @@ describe("buildApplicationMenu", () => {
     }
   });
 
+  it("puts the Bot HUD toggle in View with its accelerator and state", () => {
+    const onToggle = vi.fn();
+    const template = build("linux", { botHud: { available: true, checked: false, accelerator: "CommandOrControl+Alt+M", onToggle } });
+    const view = template.find((entry) => entry.label === "View").submenu;
+    const item = view.find((entry) => entry.id === "toggle-bot-hud");
+    expect(item).toMatchObject({ label: "Show Bot HUD", type: "checkbox", checked: false, accelerator: "CommandOrControl+Alt+M" });
+    item.click();
+    expect(onToggle).toHaveBeenCalledOnce();
+    const hidden = build("linux", { botHud: { available: true, checked: true, accelerator: "CommandOrControl+Alt+M", onToggle } })
+      .find((entry) => entry.label === "View").submenu.find((entry) => entry.id === "toggle-bot-hud");
+    expect(hidden.label).toBe("Hide Bot HUD");
+    const unavailable = build("linux", { botHud: { available: false, checked: false, accelerator: "CommandOrControl+Alt+M", onToggle } })
+      .find((entry) => entry.label === "View").submenu.find((entry) => entry.id === "toggle-bot-hud");
+    expect(unavailable).toMatchObject({ label: "Bot HUD unavailable", enabled: false });
+  });
+
   it.each(["darwin", "linux", "win32"])("offers native organisation sign-in while a hosted workspace is active on %s", platform => {
     const onOrganizationSignIn = vi.fn();
     const template = build(platform, { onOrganizationSignIn });

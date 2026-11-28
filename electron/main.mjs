@@ -32,6 +32,10 @@ import { chatLinkFrom, chatLinkFromCommandLine } from "./chat-link.mjs";
 import { createOrganizationEntry, isOrganizationDeepLink, takeOrganizationDeepLink, organizationRestartIntent, withOrganizationRestartIntent, withoutOrganizationRestartIntent } from "./organization-entry.mjs";
 import { windowChromeOptions } from "./window-chrome.mjs";
 import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
+import { createBotHudWindow } from "./bot-hud-window.mjs";
+import { installBotHudIpc } from "./bot-hud-ipc.mjs";
+import { captureDisplay } from "./bot-hud-capture.mjs";
+import { HUD_ACCELERATOR, HUD_CAPTURE_ACCELERATOR, registerHudShortcut, unregisterHudShortcuts } from "./bot-hud-shortcut.mjs";
 import { createStartupScreen } from "./startup-screen.mjs";
 import { createSystemTray } from "./system-tray.mjs";
 import { createLendingIndicator } from "./lending-indicator.mjs";
@@ -1307,6 +1311,122 @@ function rendererOrigin() {
   return new URL(app.isPackaged || desktopRemoteAccess ? `http://127.0.0.1:${SERVER_PORT}` : DEV_URL).origin;
 }
 
+let botHud = null;
+let botHudIpc = null;
+let botHudShortcut = null;
+let botHudCaptureAccelerator = null;
+
+function botHudAvailable() {
+  try {
+    return process.platform !== "darwin" && !desktopRemoteAccess && !activeEnvironment(environmentsState) && !homeWindow.cloudOrigin();
+  } catch {
+    return false;
+  }
+}
+
+function botHudMenu() {
+  return {
+    available: botHudAvailable(),
+    checked: botHud?.isVisible() === true,
+    accelerator: botHudShortcut?.accelerator ?? HUD_ACCELERATOR,
+    onToggle: () => { toggleBotHud(); },
+  };
+}
+
+function ensureBotHud() {
+  if (!botHudAvailable()) return null;
+  if (botHud) return botHud;
+  botHud = createBotHudWindow({
+    BrowserWindow,
+    screen,
+    rendererOrigin: rendererOrigin(),
+    preloadPath: path.join(__dirname, "preload-hud.cjs"),
+    platform: process.platform,
+    additionalArguments: linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [],
+    log: (message) => slog(message),
+  });
+  botHud.onVisibility((visible) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("hud:visibility", visible);
+    refreshApplicationMenu();
+  });
+  if (botHudShortcut) botHud.setShortcut(botHudShortcut);
+  botHudIpc ??= installBotHudIpc({
+    ipcMain,
+    hud: botHud,
+    isLocalSender: senderIsLocal,
+    getMainContents: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null),
+    focusMain: () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (!desktopTray?.show()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    },
+    capture: (mode) => captureForBotHud(mode),
+    log: (message) => slog(message),
+  });
+  return botHud;
+}
+
+function toggleBotHud(visible) {
+  if (!botHudAvailable()) return false;
+  try {
+    const hud = ensureBotHud();
+    if (!hud) return false;
+    const next = hud.toggle(typeof visible === "boolean" ? visible : undefined);
+    refreshApplicationMenu();
+    return next;
+  } catch (error) {
+    slog(`bot hud toggle failed: ${error?.message ?? error}`);
+    return false;
+  }
+}
+
+async function captureForBotHud(mode) {
+  if (!botHudAvailable()) throw Object.assign(new Error("The Bot HUD is not available here."), { code: "unavailable" });
+  const hud = ensureBotHud();
+  if (!hud) throw Object.assign(new Error("The Bot HUD is not available here."), { code: "unavailable" });
+  hud.hideForCapture();
+  // The compositor needs one frame without the HUD before the screen is read.
+  await new Promise((resolve) => setTimeout(resolve, 120));
+  try {
+    const target = hud.display() ?? screen.getPrimaryDisplay();
+    const shot = await captureDisplay({ desktopCapturer, display: target });
+    return { ...shot, mode: mode === "area" ? "area" : "screen" };
+  } finally {
+    hud.restoreAfterCapture();
+  }
+}
+
+function installBotHudBridgeIpc() {
+  ipcMain.handle("hud:toggle", localOnly("hud:toggle", (event, visible) => (senderIsLocal(event) ? toggleBotHud(visible) : false)));
+  ipcMain.on("hud:visible", (event) => {
+    event.returnValue = senderIsLocal(event) ? botHud?.isVisible() === true : false;
+  });
+}
+
+function installBotHudShortcuts() {
+  if (!botHudAvailable()) return;
+  botHudShortcut = registerHudShortcut({
+    globalShortcut,
+    onToggle: () => { toggleBotHud(); },
+  });
+  botHud?.setShortcut(botHudShortcut);
+  try {
+    botHudCaptureAccelerator = globalShortcut.register(HUD_CAPTURE_ACCELERATOR, () => {
+      const hud = ensureBotHud();
+      if (!hud) return;
+      if (!hud.isVisible()) hud.show({ focus: true });
+      hud.send("hud:capture-request", "area");
+    }) ? HUD_CAPTURE_ACCELERATOR : null;
+  } catch {
+    botHudCaptureAccelerator = null;
+  }
+  refreshApplicationMenu();
+}
+
+
 function respondToDisplayMediaRequest(callback, response) {
   const error = invokeDisplayMediaCallback(callback, response);
   if (error && response.video) {
@@ -1512,7 +1632,10 @@ function sharingController() {
     enabled: refreshSharedComputersAllowed,
     cloud: lendingTarget.cloud, myCloud: lendingTarget.environment, power: cloudPower, reconnect: origin => signInCloudSession({ origin, mine: myCloud(), pair: () => ensureCloudAccount().pairHome(), fetch: (...args) => session.defaultSession.fetch(...args) }),
     linkHeaders: async env => ({ cookie: (await session.defaultSession.cookies.get({ url: env.origin })).map(cookie => `${cookie.name}=${cookie.value}`).join("; ") }),
-    onChange: summary => { lendingIndicator().update({ lending: summary.lending.length > 0, internetOnly: summary.internetOnly, terminal: summary.terminal, busy: Boolean(summary.busy && summary.lending.includes(summary.busy.env)) }); loginItem.follow(summary.lending.length > 0); },
+    onChange: summary => { lendingIndicator().update({ lending: summary.lending.length > 0, internetOnly: summary.internetOnly, terminal: summary.terminal, busy: Boolean(summary.busy && summary.lending.includes(summary.busy.env)) }); loginItem.follow(summary.lending.length > 0);
+      if (summary.lending.length > 0 || summary.busy) botHud?.suppress("share");
+      else botHud?.restore("share");
+    },
     cuaConnection: () => cuaReady, screenLocked: () => powerMonitor.getSystemIdleState(1) === "locked", idleSeconds: () => powerMonitor.getSystemIdleState(1) === "unknown" ? null : powerMonitor.getSystemIdleTime(),
     hostControl: createHostScreenLease({ url: () => `http://127.0.0.1:${SERVER_PORT}/api/desktop/shared-computer-control`, headers: () => desktopServerHeaders({}, { packaged: app.isPackaged, token: desktopMutationToken }) }),
   });
@@ -1594,6 +1717,7 @@ function refreshApplicationMenu() {
       onOrganizationSignIn: () => queueOrganizationEntry("openmausbot://organization"),
       onForget: (id) => void workspaceMenuAction(() => forgetEnvironment(id)),
       onOpenSettings: () => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("app:open-settings"); },
+      botHud: botHudMenu(),
       openAtLogin: loginItem.available() ? { checked: loginItem.chosen(), onToggle: on => { loginItem.choose(on); refreshApplicationMenu(); } } : null,
       ...cloudMenuOptions(),
       home: homeWindow.cloudOrigin() ? { origin: homeWindow.cloudOrigin(), onBack: () => void showHome({ place: "cloud" }) } : null,
@@ -2101,6 +2225,8 @@ function createWindow({ deferNavigation = false } = {}) {
   if (restored.maximized && !startupScreen) win.maximize();
   win.once("closed", () => {
     if (mainWindow === win) mainWindow = null;
+    botHud?.destroy();
+    botHud = null;
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -3175,6 +3301,7 @@ app.whenReady().then(async () => {
     void autoStartCompanion({ restored: managedDesktop?.whenRestored(), start: () => startDesktopCompanion({ waitForHosted: false, remember: false }), wanted, log: slog });
   }
   setLocalOrigin(rendererOrigin());
+  installBotHudBridgeIpc();
   session.defaultSession.webRequest.onCompleted({ urls: ["https://*/api/*"] }, details => homeWindow.responded(details));
   appPermissions = appPermissionHandlers({
     rendererOrigin,
@@ -3220,6 +3347,15 @@ app.whenReady().then(async () => {
   }
   startUpdater();
   refreshApplicationMenu();
+  installBotHudShortcuts();
+  const recalculateHud = () => botHud?.applyBounds();
+  screen.on("display-added", recalculateHud);
+  screen.on("display-removed", recalculateHud);
+  screen.on("display-metrics-changed", recalculateHud);
+  powerMonitor.on("lock-screen", () => botHud?.suppress("lock"));
+  powerMonitor.on("unlock-screen", () => botHud?.restore("lock"));
+  powerMonitor.on("suspend", () => botHud?.suppress("suspend"));
+  powerMonitor.on("resume", () => botHud?.restore("suspend"));
   openWindowForLink = () => {
     if (!mainWindow || mainWindow.isDestroyed()) createWindow({ deferNavigation: homeWindow.current().kind !== "computer" });
     void showHome();
@@ -3232,7 +3368,8 @@ app.whenReady().then(async () => {
 
 const allWindowsClosedQuit = createAllWindowsClosedQuit({
   app,
-  allWindows: () => BrowserWindow.getAllWindows(), stayOpen: () => hiddenStart,
+  allWindows: () => BrowserWindow.getAllWindows().filter((win) => win !== botHud?.window()),
+  stayOpen: () => hiddenStart,
 });
 
 // The embedded CUA daemon's async cleanup cannot run after the host exits, so the first quit waits for it (capped).
@@ -3252,6 +3389,13 @@ process.once("SIGTERM", requestSignalQuit);
 
 app.on("before-quit", (e) => {
   desktopShutdownStarted = true;
+  unregisterHudShortcuts(globalShortcut, [botHudShortcut?.accelerator, botHudCaptureAccelerator]);
+  ipcMain.removeHandler("hud:toggle");
+  ipcMain.removeAllListeners("hud:visible");
+  botHudIpc?.dispose();
+  botHudIpc = null;
+  botHud?.destroy();
+  botHud = null;
   startupScreen?.dispose();
   companyBackupSchedule?.close();
   orgLibrary?.close();
