@@ -227,8 +227,9 @@ export function SimpleModelPane({
                 type="button"
                 aria-pressed={effort.current === level}
                 onClick={() => effort.onPick(level)}
+                title={effortLabel(level)}
                 className={cn(
-                  "truncate rounded-lg px-1 py-1.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
+                  "truncate rounded-lg px-0.5 py-1.5 text-[12.5px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus",
                   effort.current === level ? "bg-raised text-ink shadow-sm" : "text-ink-secondary hover:text-ink",
                 )}
               >

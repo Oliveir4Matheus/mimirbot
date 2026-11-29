@@ -116,6 +116,8 @@ export function createBotHudWindow({
 
   function applyBounds() {
     if (!state.win || state.win.isDestroyed?.()) return;
+    // The capture selector owns the whole display; a pin here would shrink it back to the rail.
+    if (wayland && state.overlayOpen) return;
     const next = bounds();
     try {
       // Wayland ignores a top-level position. KWin places the tight window through

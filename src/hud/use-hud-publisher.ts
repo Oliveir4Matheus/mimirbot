@@ -175,6 +175,14 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   }, [bridge, publish, state, visible, authority, showThreads, prefs, platform, capture]);
 
   useEffect(() => {
+    if (!bridge || !visible) return;
+    // The HUD shows its reconnecting badge after 15s without a snapshot, and an idle app sends
+    // none; this keepalive is one publish every 12s, not a loop.
+    const id = setInterval(publish, 12_000);
+    return () => clearInterval(id);
+  }, [bridge, publish, visible]);
+
+  useEffect(() => {
     if (!bridge) return;
     void window.ogb?.getCapabilities?.().then((capabilities) => {
       const botHud = capabilities.botHud;

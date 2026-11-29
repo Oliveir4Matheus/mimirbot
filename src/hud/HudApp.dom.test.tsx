@@ -107,7 +107,7 @@ describe("HudApp", () => {
     setSurfaces.mockClear();
     await click("Share a screen capture");
     expect(setSurfaces.mock.calls.at(-1)?.[0]).toMatchObject({ dock: true, conversation: false });
-    await click("Select an area");
+    await act(async () => { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     expect(setSurfaces.mock.calls.at(-1)?.[0]).toMatchObject({ dock: false });
   });
 

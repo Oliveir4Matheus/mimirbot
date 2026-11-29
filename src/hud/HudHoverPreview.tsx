@@ -30,6 +30,7 @@ export function HudHoverPreview({
   return (
     <section
       data-hud-surface
+      data-hud-preview
       aria-label={t("hud.preview.title", { name: bot.name })}
       className="flex w-[340px] max-w-[calc(100vw-80px)] shrink-0 flex-col overflow-hidden rounded-xl border border-hairline/60 bg-card/97 shadow-xl backdrop-blur"
     >

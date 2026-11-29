@@ -179,9 +179,11 @@ export function HudApp() {
   useEffect(() => {
     if (!bridge) return;
     const surfaces = hudSurfacesFor(ui.conversation ? { ...ui, panel: "rail" } : ui);
-    // The capture menu hangs 72px left of the rail, so it needs the dock's width to stay inside the window.
-    bridge.setSurfaces(captureMenu ? { ...surfaces, dock: true } : surfaces);
-  }, [bridge, ui, captureMenu]);
+    // The capture menu and the notice toast sit left of the rail, so they need the dock's width
+    // to stay inside the window.
+    const widen = captureMenu || Boolean(notice);
+    bridge.setSurfaces(widen ? { ...surfaces, dock: true } : surfaces);
+  }, [bridge, ui, captureMenu, notice]);
 
   useEffect(() => {
     if (!bridge) return;
@@ -284,6 +286,7 @@ export function HudApp() {
   const previewBot = ui.previewBotId ? snapshot.bots.find((bot) => bot.id === ui.previewBotId) ?? null : null;
   const detail = ui.notificationId ? snapshot.notifications.find((entry) => entry.id === ui.notificationId) ?? null : null;
   const conversationBot = ui.conversation ? snapshot.bots.find((bot) => bot.id === ui.conversation!.botId) ?? null : null;
+  const narrow = !ui.conversation && ui.panel === "rail" && !captureMenu;
   const unreadTotal = snapshot.notifications.reduce((count, entry) => count + (entry.read ? 0 : 1), 0);
   const openConversation = (botId: string, threadId: string) => {
     const bot = snapshot.bots.find((candidate) => candidate.id === botId);
@@ -426,11 +429,18 @@ export function HudApp() {
           {notice.message}
         </div>
       )}
-      {stale && (
+      {stale && (narrow ? (
+        <span
+          role="status"
+          aria-label={t("hud.reconnecting")}
+          title={t("hud.reconnecting")}
+          className="absolute left-1/2 top-2 z-40 size-2 -translate-x-1/2 rounded-full bg-warning shadow"
+        />
+      ) : (
         <p role="status" className="absolute left-1/2 top-2 z-40 -translate-x-1/2 rounded-full border border-warning/40 bg-card/95 px-2.5 py-1 text-[10.5px] text-warning shadow">
           {t("hud.reconnecting")}
         </p>
-      )}
+      ))}
     </div>
   );
 }

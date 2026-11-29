@@ -241,6 +241,23 @@ test("the KWin capture overlay asks the compositor for full screen only while it
   hud.hide();
 });
 
+test("a surface change cannot shrink the HUD while the capture overlay is open", async () => {
+  const positioner = fakePositioner();
+  const { hud, calls } = harness({ session: "wayland", positioner });
+  hud.show();
+  hud.setOverlay(true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const sizesBefore = calls.filter(([name]) => name === "setSize").length;
+  const pinsBefore = positioner.pins.length;
+  hud.setSurfaces({ dock: false, preview: false, conversation: false });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(calls.filter(([name]) => name === "setSize").length, sizesBefore);
+  assert.equal(positioner.pins.length, pinsBefore);
+  assert.deepEqual(positioner.overlays.at(-1), { area: { x: 0, y: 0, width: 1920, height: 1080 }, open: true, anchor: "center" });
+  hud.setOverlay(false);
+  hud.hide();
+});
+
 test("the KWin overlay keeps the conversation anchor when it closes", async () => {
   const positioner = fakePositioner();
   const { hud } = harness({ session: "wayland", positioner });

@@ -10,7 +10,7 @@ import { BotModelBadge } from "@/components/BotModelBadge";
 import { hudAvatarBot, hudBotStatusOf, hudInstanceList, hudModelLabel, hudStatusKey } from "./hud-format";
 
 const OPEN_DELAY_MS = 170;
-const CLOSE_DELAY_MS = 120;
+const CLOSE_DELAY_MS = 260;
 
 export function HudRail({
   snapshot,
@@ -73,6 +73,18 @@ export function HudRail({
     timer.current = setTimeout(() => onPreview(botId), delay);
   };
 
+  // Widening for the preview makes the compositor drop the pointer for a frame; only close when
+  // neither the rail nor the preview is actually under it.
+  const scheduleClose = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      const rail = document.querySelector("nav[aria-label]");
+      const preview = document.querySelector("[data-hud-preview]");
+      if (rail?.matches(":hover") || preview?.matches(":hover")) return;
+      onPreview(null);
+    }, CLOSE_DELAY_MS);
+  };
+
   return (
     <nav aria-label={t("hud.title")} data-hud-surface className="flex h-full w-[64px] shrink-0 flex-col items-center border-l border-hairline/50 bg-card/95 py-2 shadow-[0_0_18px_rgba(0,0,0,0.22)] backdrop-blur">
       <div className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden py-1">
@@ -84,7 +96,7 @@ export function HudRail({
             active={openPanel === "bot" && selectedBotId === bot.id}
             onOpen={() => { onPreview(null); onOpenBot(bot.id); }}
             onHover={() => { if (previewable) schedule(bot.id, OPEN_DELAY_MS); }}
-            onLeave={() => { if (previewable) schedule(null, CLOSE_DELAY_MS); }}
+            onLeave={() => { if (previewable) scheduleClose(); }}
             onFocus={() => { if (previewable) schedule(bot.id, 0); }}
             onBlur={() => { if (previewable) schedule(null, 0); }}
           />

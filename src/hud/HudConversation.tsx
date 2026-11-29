@@ -160,7 +160,7 @@ export function HudConversation({
         </span>
         <div className="min-w-0 flex-1">
           <p className="flex items-baseline gap-1.5">
-            <span className="truncate text-[12.5px] font-semibold text-ink">{bot.name}</span>
+            <span className="max-w-[45%] shrink-0 truncate text-[12.5px] font-semibold text-ink">{bot.name}</span>
             <span className="shrink-0 text-[10.5px] text-ink-tertiary">·</span>
             <span className="min-w-0 truncate text-[11.5px] text-ink-secondary">{tail?.title ?? (bot.title || bot.name)}</span>
           </p>
