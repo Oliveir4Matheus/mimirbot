@@ -67,6 +67,8 @@ export function HudCaptureOverlay({
   const rootRef = useRef<HTMLDivElement>(null);
   const [start, setStart] = useState<{ x: number; y: number } | null>(null);
   const [end, setEnd] = useState<{ x: number; y: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [settled, setSettled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -143,15 +145,43 @@ export function HudCaptureOverlay({
         if (mode !== "area" || busy) return;
         if (event.target instanceof Element && event.target.closest("button")) return;
         const point = pointer(event);
+        if (settled) {
+          setStart(point);
+          setEnd(point);
+          setSettled(false);
+          setDragging(true);
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          return;
+        }
+        if (start) {
+          setEnd(point);
+          setSettled(true);
+          setDragging(false);
+          return;
+        }
         setStart(point);
         setEnd(point);
-        event.currentTarget.setPointerCapture(event.pointerId);
+        setSettled(false);
+        setDragging(true);
+        event.currentTarget.setPointerCapture?.(event.pointerId);
       }}
       onPointerMove={(event) => {
-        if (mode !== "area" || !start) return;
+        if (mode !== "area" || !start || settled) return;
         setEnd(pointer(event));
       }}
-      onPointerUp={() => {}}
+      onPointerUp={(event) => {
+        if (!dragging) return;
+        setDragging(false);
+        if (!start) return;
+        const point = pointer(event);
+        if (usableCaptureSelection(normalizeCaptureSelection(start, point, size))) {
+          setEnd(point);
+          setSettled(true);
+        } else {
+          setEnd(start);
+        }
+      }}
+      onPointerCancel={() => setDragging(false)}
     >
       <img src={shot.dataUrl} alt={t("hud.capture.previewAlt", { name: shot.displayName })} draggable={false} className="pointer-events-none absolute inset-0 size-full object-fill" />
       {selection && (

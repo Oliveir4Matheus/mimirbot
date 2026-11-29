@@ -7193,7 +7193,7 @@
   "hud.capture.fullScreen": "Confirme a tela inteira",
   "hud.capture.previewAlt": "Captura de tela de {name}",
   "hud.capture.fullSize": "{width} × {height}",
-  "hud.capture.hint": "Arraste para selecionar · Enter confirma · Esc cancela",
+  "hud.capture.hint": "Arraste ou clique nos dois cantos · Enter confirma · Esc cancela",
   "hud.capture.confirm": "Anexar",
   "hud.capture.cancel": "Cancelar",
   "hud.capture.wayland": "Esta sessão só oferece a tela inteira; recorte aqui.",

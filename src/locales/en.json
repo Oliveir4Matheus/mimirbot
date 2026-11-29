@@ -7594,7 +7594,7 @@
   "hud.capture.fullScreen": "Confirm the full screen",
   "hud.capture.previewAlt": "Screenshot of {name}",
   "hud.capture.fullSize": "{width} × {height}",
-  "hud.capture.hint": "Drag to select · Enter confirms · Esc cancels",
+  "hud.capture.hint": "Drag, or click the two corners · Enter confirms · Esc cancels",
   "hud.capture.confirm": "Attach",
   "hud.capture.cancel": "Cancel",
   "hud.capture.wayland": "This session only offers the full screen; crop it here.",
