@@ -8,6 +8,7 @@ import { sortHudBots, hudRailBots } from "../../shared/bot-hud";
 import { BotAvatar } from "@/components/Avatar";
 import { BotModelBadge } from "@/components/BotModelBadge";
 import { hudAvatarBot, hudBotStatusOf, hudInstanceList, hudModelLabel, hudStatusKey } from "./hud-format";
+import { HudRailGlyph } from "@/mimir/hud-icon";
 
 const OPEN_DELAY_MS = 170;
 const CLOSE_DELAY_MS = 260;
@@ -23,6 +24,7 @@ export function HudRail({
   onOpenBot,
   onOpenAll,
   onOpenBell,
+  onOpenApp,
   onCapture,
   onTogglePin,
 }: {
@@ -36,6 +38,7 @@ export function HudRail({
   onOpenBot: (botId: string) => void;
   onOpenAll: () => void;
   onOpenBell: () => void;
+  onOpenApp: () => void;
   onCapture: () => void;
   onTogglePin: () => void;
 }) {
@@ -127,6 +130,9 @@ export function HudRail({
         </ToolButton>
         <ToolButton label={t("hud.rail.allBots")} onClick={onOpenAll}>
           <ChevronLeft size={19} />
+        </ToolButton>
+        <ToolButton label={t("hud.rail.openApp")} onClick={onOpenApp}>
+          <HudRailGlyph />
         </ToolButton>
         <ToolButton label={pinned ? t("hud.rail.unpin") : t("hud.rail.pin")} onClick={onTogglePin} pressed={pinned}>
           <Pin size={17} />

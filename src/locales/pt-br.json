@@ -7143,6 +7143,7 @@
   "hud.rail.more": "Mostrar mais {count} bots",
   "hud.rail.bell": "Notificações",
   "hud.rail.capture": "Compartilhar uma captura de tela",
+  "hud.rail.openApp": "Maximizar o app",
   "hud.rail.allBots": "Todos os bots",
   "hud.rail.pin": "Manter este painel aberto",
   "hud.rail.unpin": "Parar de manter este painel aberto",

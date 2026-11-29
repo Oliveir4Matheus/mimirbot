@@ -405,6 +405,7 @@ export function HudApp() {
           onOpenBot={(botId) => { setLastBotId(botId); dispatchUi({ type: "open-bot", botId }); }}
           onOpenAll={() => dispatchUi({ type: "open-bots" })}
           onOpenBell={() => dispatchUi({ type: "open-bell" })}
+          onOpenApp={() => openApp()}
           onCapture={() => setCaptureMenu((open) => !open)}
           onTogglePin={() => setPinned((value) => !value)}
         />

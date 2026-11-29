@@ -67,6 +67,7 @@ describe("HUD surfaces", () => {
         onOpenBot={noop}
         onOpenAll={noop}
         onOpenBell={noop}
+        onOpenApp={noop}
         onCapture={noop}
         onTogglePin={noop}
       />,
