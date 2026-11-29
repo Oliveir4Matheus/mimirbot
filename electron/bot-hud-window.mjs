@@ -1,4 +1,5 @@
 import { hudSurfaceBounds } from "./bot-hud-bounds.mjs";
+import { HUD_WINDOW_TITLE } from "./bot-hud-position.mjs";
 
 const HUD_URL_PATH = "/hud.html";
 
@@ -17,9 +18,11 @@ export function createBotHudWindow({
   backgroundThrottling = true,
   monitor = () => "primary",
   mainBounds = () => null,
+  positioner = null,
   log = () => {},
 }) {
   const listeners = new Set();
+  const wayland = session === "wayland";
   const state = {
     win: null,
     visible: false,
@@ -27,7 +30,10 @@ export function createBotHudWindow({
     surfaces: { dock: false, preview: false, conversation: false },
     suppressedBy: null,
     shortcut: null,
+    positioner,
     warnedPositioning: false,
+    overlayTimer: null,
+    overlayOpen: false,
   };
 
   const emitVisibility = () => {
@@ -67,11 +73,17 @@ export function createBotHudWindow({
     }
   }
 
+  function workArea() {
+    return display()?.workArea ?? { x: 0, y: 0, width: 1920, height: 1080 };
+  }
+
+  function anchor() {
+    return state.surfaces.conversation ? "bottom" : "center";
+  }
+
   function bounds() {
-    const current = display();
-    const workArea = current?.workArea ?? { x: 0, y: 0, width: 1920, height: 1080 };
     return hudSurfaceBounds({
-      workArea,
+      workArea: workArea(),
       dock: state.surfaces.dock,
       preview: state.surfaces.preview,
       conversation: state.surfaces.conversation,
@@ -89,19 +101,34 @@ export function createBotHudWindow({
     }
   }
 
+  function warnPositioning() {
+    if (state.warnedPositioning) return;
+    state.warnedPositioning = true;
+    send("hud:warning", { code: "positioning" });
+  }
+
+  function clearOverlayTimer() {
+    if (state.overlayTimer) {
+      clearTimeout(state.overlayTimer);
+      state.overlayTimer = null;
+    }
+  }
+
   function applyBounds() {
     if (!state.win || state.win.isDestroyed?.()) return;
     const next = bounds();
     try {
-      // Wayland compositors may ignore a top-level's position; keep the size and let them place the panel.
-      if (session === "wayland") state.win.setSize?.(next.width, next.height);
-      else state.win.setBounds(next);
+      // Wayland ignores a top-level position. KWin places the tight window through
+      // its scripting service; other compositors keep the requested size only.
+      if (wayland) {
+        state.win.setSize?.(next.width, next.height);
+        state.positioner?.pin(workArea(), anchor());
+      } else {
+        state.win.setBounds(next);
+      }
     } catch (error) {
       log(`bot hud bounds failed: ${error?.message ?? error}`);
-      if (!state.warnedPositioning) {
-        state.warnedPositioning = true;
-        send("hud:warning", { code: "positioning" });
-      }
+      warnPositioning();
     }
   }
 
@@ -115,7 +142,9 @@ export function createBotHudWindow({
       transparent: true,
       backgroundColor: "#00000000",
       hasShadow: false,
-      resizable: false,
+      // Wayland enforces resizable through min/max size, which blocks the
+      // conversation's shorter height; the app drives every size change.
+      resizable: wayland,
       movable: false,
       minimizable: false,
       maximizable: false,
@@ -124,7 +153,7 @@ export function createBotHudWindow({
       alwaysOnTop: true,
       focusable: true,
       acceptFirstMouse: true,
-      title: "MimirBot HUD",
+      title: HUD_WINDOW_TITLE,
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
@@ -159,7 +188,16 @@ export function createBotHudWindow({
     win.webContents?.on?.("will-frame-navigate", (details) => {
       if (details?.isMainFrame === false) details.preventDefault?.();
     });
+    win.on?.("page-title-updated", (event) => {
+      event.preventDefault?.();
+      try {
+        win.setTitle?.(HUD_WINDOW_TITLE);
+      } catch {}
+    });
     win.webContents?.on?.("did-finish-load", () => {
+      try {
+        win.setTitle?.(HUD_WINDOW_TITLE);
+      } catch {}
       if (state.warnedPositioning) send("hud:warning", { code: "positioning" });
     });
     win.on?.("closed", () => {
@@ -187,9 +225,9 @@ export function createBotHudWindow({
     return win;
   }
 
-  function show({ focus = false } = {}) {
-    const win = ensure();
-    applyBounds();
+  function reveal(focus) {
+    const win = state.win;
+    if (!win || win.isDestroyed?.()) return;
     try {
       win.setSkipTaskbar?.(true);
     } catch {}
@@ -205,8 +243,50 @@ export function createBotHudWindow({
     }
   }
 
+  function show({ focus = false } = {}) {
+    const win = ensure();
+    applyBounds();
+    if (!wayland || !state.positioner) {
+      reveal(focus);
+      return;
+    }
+    const script = state.positioner.ensure(workArea(), anchor());
+    if (state.visible) {
+      void script.catch(() => {});
+      reveal(focus);
+      return;
+    }
+    state.visible = true;
+    emitVisibility();
+    void script.then((ok) => {
+      if (!ok) warnPositioning();
+      if (state.win !== win || !state.visible) return;
+      reveal(focus);
+    }).catch((error) => {
+      log(`bot hud placement failed: ${error?.message ?? error}`);
+      warnPositioning();
+      if (state.win === win && state.visible) reveal(focus);
+    });
+  }
+
   function hide() {
     if (!state.win || state.win.isDestroyed?.()) return;
+    clearOverlayTimer();
+    if (state.overlayOpen && state.positioner) {
+      state.overlayOpen = false;
+      void state.positioner.overlay(workArea(), false, anchor());
+    }
+    if (wayland) {
+      try {
+        if (state.win.isFullScreen?.()) state.win.setFullScreen?.(false);
+      } catch {}
+      state.overlayTimer = setTimeout(() => {
+        state.overlayTimer = null;
+        try {
+          state.win?.setFullScreenable?.(false);
+        } catch {}
+      }, 350);
+    }
     try {
       state.win.hide();
     } catch (error) {
@@ -249,15 +329,28 @@ export function createBotHudWindow({
     /** The capture selector covers the whole display; the normal tight bounds return afterwards. */
     setOverlay(open) {
       if (!state.win || state.win.isDestroyed?.()) return;
+      const win = state.win;
+      clearOverlayTimer();
       if (open !== true) {
-        if (session === "wayland") {
+        if (wayland) {
+          const restore = () => {
+            clearOverlayTimer();
+            try {
+              win.setFullScreenable?.(false);
+            } catch {}
+            applyBounds();
+          };
+          if (state.positioner) {
+            state.overlayOpen = false;
+            void state.positioner.overlay(workArea(), false, anchor());
+          }
           try {
-            state.win.once?.("leave-full-screen", () => applyBounds());
-            state.win.setFullScreen?.(false);
+            win.once?.("leave-full-screen", restore);
+            if (win.isFullScreen?.()) win.setFullScreen?.(false);
           } catch (error) {
             log(`bot hud overlay restore failed: ${error?.message ?? error}`);
           }
-          setTimeout(() => applyBounds(), 300);
+          state.overlayTimer = setTimeout(restore, 350);
           return;
         }
         applyBounds();
@@ -265,16 +358,38 @@ export function createBotHudWindow({
       }
       const current = display();
       if (!current) return;
+      if (wayland && state.positioner) {
+        state.overlayOpen = true;
+        try {
+          win.setFullScreenable?.(true);
+          win.show?.();
+          win.focus?.();
+        } catch (error) {
+          log(`bot hud overlay focus failed: ${error?.message ?? error}`);
+        }
+        void state.positioner.overlay(workArea(), true, anchor()).then((ok) => {
+          if (ok) return;
+          try {
+            win.setFullScreen?.(true);
+          } catch (error) {
+            log(`bot hud overlay fallback failed: ${error?.message ?? error}`);
+            warnPositioning();
+          }
+        });
+        return;
+      }
       try {
-        if (session === "wayland") {
-          state.win.show?.();
-          state.win.focus?.();
-          state.win.setFullScreen?.(true);
+        if (wayland) {
+          win.setFullScreenable?.(true);
+          win.show?.();
+          win.focus?.();
+          win.setFullScreen?.(true);
         } else {
-          state.win.setBounds(current.bounds);
+          win.setBounds(current.bounds);
         }
       } catch (error) {
         log(`bot hud overlay bounds failed: ${error?.message ?? error}`);
+        warnPositioning();
       }
     },
     setClickThrough(enabled) {
@@ -315,6 +430,11 @@ export function createBotHudWindow({
     shortcut: () => state.shortcut,
     destroy() {
       listeners.clear();
+      clearOverlayTimer();
+      if (state.overlayOpen && state.positioner) {
+        state.overlayOpen = false;
+        void state.positioner.overlay(workArea(), false, anchor());
+      }
       if (!state.win || state.win.isDestroyed?.()) {
         state.win = null;
         return;

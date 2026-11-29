@@ -22,11 +22,21 @@ test("a remote server's page is told this computer offers no screen, voice or lo
   assert.notEqual(local.host.homeDir, "");
 });
 
-test("the HUD capability separates X11, Wayland and headless without promising an edge on Wayland", () => {
+test("the HUD capability separates X11, Wayland, KDE Wayland and headless", () => {
   const x11 = desktopCapabilities({ platform: "linux", env: { XDG_SESSION_TYPE: "x11" } });
   assert.deepEqual(x11.botHud, { available: true, session: "x11", edgePinned: true, capture: "direct" });
   const wayland = desktopCapabilities({ platform: "linux", env: { WAYLAND_DISPLAY: "wayland-0" } });
   assert.deepEqual(wayland.botHud, { available: true, session: "wayland", edgePinned: false, capture: "portal" });
+  const kde = desktopCapabilities({
+    platform: "linux",
+    env: { XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0", KDE_FULL_SESSION: "true", XDG_CURRENT_DESKTOP: "KDE" },
+  });
+  assert.deepEqual(kde.botHud, { available: true, session: "wayland", edgePinned: true, capture: "portal" });
+  const gnome = desktopCapabilities({
+    platform: "linux",
+    env: { XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0", XDG_CURRENT_DESKTOP: "GNOME" },
+  });
+  assert.equal(gnome.botHud.edgePinned, false);
   const headless = desktopCapabilities({ platform: "linux", env: {} });
   assert.equal(headless.botHud.available, false);
   assert.equal(headless.botHud.capture, "none");

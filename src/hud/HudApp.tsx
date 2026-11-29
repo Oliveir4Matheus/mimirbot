@@ -130,6 +130,8 @@ export function HudApp() {
         dispatchUi({ type: "reset" });
         setTail(null);
         setCaptureMenu(false);
+        setCaptureShot(null);
+        setCaptureResult(null);
         setPinned(false);
       } else {
         void bridge.state().then((value) => {

@@ -49,6 +49,43 @@ still applies.
 - the intents came through `electron/preload-hud.cjs` and
   `electron/bot-hud-ipc.mjs`, not a mock bridge.
 
+## KDE Wayland edge pinning
+
+A Wayland compositor owns every top-level position. Electron also exposes no
+usable click-through or global cursor point on Wayland: `setIgnoreMouseEvents`
+is a no-op outside X11/Windows and `screen.getCursorScreenPoint()` returns an
+empty point. A full-screen transparent overlay would therefore swallow every
+desktop click. Instead, on KDE Wayland the HUD stays a tight window and
+`electron/bot-hud-position.mjs` asks KWin's scripting service
+(`org.kde.KWin`, `/Scripting`) to place it.
+
+The positioner writes `bot-hud-kwin.js` into `userData`, matches the HUD by its
+title and the app's PID, pins the window to the right edge of the selected
+display, keeps it above other windows, skips the taskbar/switcher and reloads
+the script when the monitor, work area or conversation anchor changes. The KWin
+script owns the capture overlay's full screen as well, so the selector covers
+the display the HUD is on. `edgePinned` is true for KDE Wayland, so the renderer
+does not show the "compositor decides" notice; if KWin refuses the script the
+HUD shows the positioning error instead.
+
+On a live KDE Wayland session, with a throwaway `HOME`/`userData`:
+
+- the rail hugs the right edge, stays above a maximized window and keeps a
+  64/424/484-wide surface;
+- a click outside the rail reaches the window below, while a click on a bot
+  opens its dock and the composer accepts typing;
+- the conversation is 484 wide, 60% tall and anchored to the bottom;
+- the capture selector covers the whole display, and hiding the HUD mid-capture
+  releases the screen so the next click reaches the desktop;
+- X11 and Windows keep the old `setBounds` path; other Wayland compositors keep
+  the best-effort tight window and the renderer notice.
+
+Limits: KWin's scripting API is KDE-specific, so GNOME and wlroots compositors
+still let their compositor place the HUD. The script is a per-user D-Bus call,
+so a session without `busctl`, `gdbus` or `qdbus6` falls back to the same
+best-effort path. Multi-monitor placement uses DIP coordinates; it was verified
+at 100% scaling.
+
 ## Isolated app fixture
 
 For server-side checks (notifications, threads, read state), start the normal

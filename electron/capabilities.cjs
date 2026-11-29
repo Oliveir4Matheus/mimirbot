@@ -24,6 +24,12 @@ function linuxSession(platform, env) {
   return "headless";
 }
 
+function kdeSession(env) {
+  if (env.KDE_FULL_SESSION === "true") return true;
+  const desktop = `${env.XDG_CURRENT_DESKTOP ?? ""}:${env.XDG_SESSION_DESKTOP ?? ""}`.toLowerCase();
+  return desktop.includes("kde") || desktop.includes("plasma");
+}
+
 
 /**
  * The HUD's own session guess. Electron has no reliable "backend" API here, so
@@ -138,7 +144,8 @@ function desktopCapabilities({
   const botHud = {
     available: !remote && hostPlatform !== "darwin" && hudHostSession !== "headless",
     session: hudHostSession,
-    edgePinned: hostPlatform === "win32" || hudHostSession === "x11",
+    // KWin scripting pins the HUD on KDE Wayland; other Wayland compositors still place it themselves.
+    edgePinned: hostPlatform === "win32" || hudHostSession === "x11" || (hudHostSession === "wayland" && kdeSession(env)),
     capture:
       hostPlatform === "win32" || hudHostSession === "x11"
         ? "direct"

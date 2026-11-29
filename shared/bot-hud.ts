@@ -64,7 +64,7 @@ export type HudSession = "x11" | "wayland" | "headless" | "unknown" | "other";
 
 export interface HudPlatform {
   session: HudSession;
-  /** False on Wayland: the compositor may ignore the edge and always-on-top hints. */
+  /** False on Wayland unless the compositor itself pins the window (KWin scripting). */
   edgePinned: boolean;
 }
 

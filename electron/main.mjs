@@ -33,6 +33,7 @@ import { createOrganizationEntry, isOrganizationDeepLink, takeOrganizationDeepLi
 import { windowChromeOptions } from "./window-chrome.mjs";
 import { createAllWindowsClosedQuit } from "./window-all-closed.mjs";
 import { createBotHudWindow } from "./bot-hud-window.mjs";
+import { createKwinHudPositioner, kwinHudSupported } from "./bot-hud-position.mjs";
 import { installBotHudIpc } from "./bot-hud-ipc.mjs";
 import { captureDisplay, captureWithHudAndMainHidden } from "./bot-hud-capture.mjs";
 import { createBotHudPrefs, parseBotHudPrefs } from "./bot-hud-prefs.mjs";
@@ -1318,6 +1319,7 @@ let botHudIpc = null;
 let botHudShortcut = null;
 let botHudCaptureAccelerator = null;
 let botHudPrefsStore = null;
+let botHudPositioner = null;
 
 function botHudPrefs() {
   return botHudPrefsStore ??= createBotHudPrefs(jsonFile(path.join(app.getPath("userData"), "bot-hud.json")));
@@ -1407,9 +1409,22 @@ function botHudMenu() {
   };
 }
 
+function ensureBotHudPositioner(session) {
+  if (botHudPositioner) return botHudPositioner;
+  if (!kwinHudSupported({ platform: process.platform, env: process.env, session })) return null;
+  botHudPositioner = createKwinHudPositioner({
+    userData: app.getPath("userData"),
+    env: process.env,
+    session,
+    log: (message) => slog(message),
+  });
+  return botHudPositioner;
+}
+
 function ensureBotHud() {
   if (!botHudAvailable()) return null;
   if (botHud) return botHud;
+  const session = hudSession(process.platform, process.env, app.commandLine.getSwitchValue("ozone-platform"));
   botHud = createBotHudWindow({
     BrowserWindow,
     screen,
@@ -1417,9 +1432,10 @@ function ensureBotHud() {
     preloadPath: path.join(__dirname, "preload-hud.cjs"),
     platform: process.platform,
     additionalArguments: linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [],
-    session: hudSession(process.platform, process.env, app.commandLine.getSwitchValue("ozone-platform")),
+    session,
     monitor: () => botHudPrefs().get().monitor,
     mainBounds: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.getBounds() : null),
+    positioner: ensureBotHudPositioner(session),
     log: (message) => slog(message),
   });
   botHud.onVisibility((visible) => {
@@ -3542,4 +3558,5 @@ function releaseDesktopDataDirLease() {
 // before-quit is too early (this app defers it); will-quit is Electron's last boundary, and the process hook covers app.exit().
 app.on("will-quit", releaseDesktopDataDirLease);
 app.on("will-quit", () => desktopTray?.destroy());
+app.on("will-quit", () => botHudPositioner?.stop());
 process.once("exit", releaseDesktopDataDirLease);
