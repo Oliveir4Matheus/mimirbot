@@ -44,12 +44,14 @@ const prefs = { monitor: "primary", startWithApp: false, autoHide: "off", shortc
 let onIntent: ((intent: HudIntent) => void) | null = null;
 const publish = vi.fn();
 const notice = vi.fn();
+const sendThread = vi.fn();
 let root: ReturnType<typeof createRoot> | null = null;
 
 beforeEach(() => {
   postNotificationRead.mockClear();
   publish.mockClear();
   notice.mockClear();
+  sendThread.mockClear();
   const hud = {
     publish,
     toggle: async () => true,
@@ -63,7 +65,7 @@ beforeEach(() => {
     onVisibility: () => () => {},
     onPrefs: () => () => {},
     onRequestState: () => () => {},
-    sendThread: vi.fn(),
+    sendThread,
     notice,
   };
   (globalThis.window as unknown as { ogb: unknown }).ogb = {
@@ -125,6 +127,23 @@ describe("useHudPublisher", () => {
   it("surfaces a store conflict (409) as a short HUD notice", async () => {
     await render(state({ error: "That turn is already running" }), vi.fn());
     expect(notice).toHaveBeenCalledWith({ kind: "error", message: "That turn is already running" });
+  });
+
+  it("sends the app's working line and the card's full tool fields with the watched tail", async () => {
+    const messages = [
+      { id: "m1", role: "user", kind: "text", at: now - 1_000, text: "Run it." },
+      { id: "m2", role: "bot", kind: "activity", at: now - 500, tool: { name: "execute", ok: true, summary: "pnpm test", input: '{"command":"pnpm test"}', output: "42 passed" } },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ messages, hasMore: false }), { status: 200, headers: { "content-type": "application/json" } })));
+    await render(state(), vi.fn());
+    act(() => onIntent!({ type: "watch-thread", botId: "atlas", threadId: "t-atlas" }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)); });
+    const sent = sendThread.mock.calls.at(-1)?.[0];
+    expect(sent?.messages.find((message: { id: string }) => message.id === "m2")?.tool).toMatchObject({
+      name: "execute", ok: true, summary: "pnpm test", input: '{"command":"pnpm test"}', output: "42 passed",
+    });
+    expect(sent?.presence).toMatchObject({ visible: true });
+    expect(sent?.presence?.phrases?.length).toBeGreaterThan(0);
   });
 
   it("dispatches a model change for an idle thread and a reply for the composer", async () => {

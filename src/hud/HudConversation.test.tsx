@@ -21,7 +21,15 @@ const snapshot: HudSnapshot = {
 };
 const tail: HudThreadTail = {
   threadId: "t-atlas", botId: "atlas", title: "Quarterly report", hasMore: false, at: now,
-  messages: [{ id: "m1", role: "user", kind: "text", text: "Summarize the quarter.", at: now - 1000 }, { id: "m2", role: "bot", kind: "text", text: "The outline is ready.", at: now }],
+  messages: [
+    { id: "m1", role: "user", kind: "text", text: "Summarize the quarter.", at: now - 3000 },
+    { id: "m2", role: "bot", kind: "activity", at: now - 2000, tool: { name: "execute", ok: true, summary: "pnpm test", input: '{"command":"pnpm test"}', output: "42 passed" } },
+    { id: "m3", role: "bot", kind: "text", text: "The outline is ready.", at: now },
+  ],
+  presence: {
+    visible: true, working: true, phrases: ["Reading the sources", "Looking it over"], phase: "chat.activity.readFile",
+    since: now - 42_000, steps: [{ id: "s1", label: "Read sources.md", state: "done" }],
+  },
 };
 
 let root: ReturnType<typeof createRoot> | null = null;
@@ -38,6 +46,17 @@ describe("HudConversation", () => {
     });
     expect(host.textContent).toContain("Summarize the quarter.");
     expect(host.textContent).toContain("The outline is ready.");
+    const rows = host.querySelectorAll('[data-transcript-row][data-transcript-surface="hud"]');
+    expect(rows.length).toBe(2);
+    expect(host.querySelector('[data-transcript-text="bot"]')?.textContent).toContain("The outline is ready.");
+    const card = host.querySelector('[data-testid="tool-activity"]');
+    expect(card, "the activity row is the app's tool card, not plain text").not.toBeNull();
+    expect(card!.textContent).toContain("pnpm test");
+    expect(card!.textContent).toContain("42 passed");
+    const presence = host.querySelector("[data-hud-presence]");
+    expect(presence, "the HUD draws the app's thinking/working line").not.toBeNull();
+    expect(presence!.textContent).toContain("Reading the sources");
+    expect(presence!.textContent).toContain("Working");
     const field = host.querySelector("textarea")!;
     const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!;
     await act(async () => {

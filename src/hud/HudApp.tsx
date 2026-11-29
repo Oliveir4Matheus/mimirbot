@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, us
 import { Monitor, Scan } from "lucide-react";
 
 import { t, setLocale, documentLanguage } from "@/lib/i18n";
+import { setAdvancedModeOverride } from "@/lib/interface-mode";
 import { cn } from "@/lib/cn";
 import type { HudCaptureResult, HudIntent, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
 import { hudRailBots, sortHudBots } from "../../shared/bot-hud";
@@ -157,6 +158,7 @@ export function HudApp() {
     function applySnapshot(next: HudSnapshot) {
       setSnapshot(next);
       setLocale(next.locale);
+      if (typeof next.advanced === "boolean") setAdvancedModeOverride(next.advanced);
       document.documentElement.dataset.skin = next.skin;
       document.documentElement.lang = documentLanguage(next.locale);
     }

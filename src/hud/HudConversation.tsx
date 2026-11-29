@@ -3,8 +3,13 @@ import { ArrowUpRight, Camera, Paperclip, Square, X } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import { ChatMarkdown } from "@/components/ChatMarkdown";
-import { CopyButton, ReplyAction } from "@/components/MessageActions";
+import type { MentionPeer } from "@/lib/mentions";
+import { ActivityRow } from "@/components/ActivityRow";
+import { CopyButton, MessageActions, messageActionClass, ReplyAction } from "@/components/MessageActions";
+import { MessageBoundary } from "@/components/MessageBoundary";
+import { BotText, TranscriptRow, UserText } from "@/components/TranscriptRow";
+import { NowCard } from "@/components/NowCardView";
+import { TurnPresence } from "@/components/TurnPresence";
 import { ComposerAttachments } from "@/components/ComposerAttachments";
 import { AttachmentGallery } from "@/components/AttachmentGallery";
 import { useComposerDraft } from "@/lib/drafts";
@@ -20,6 +25,7 @@ import type { HudBot, HudCaptureResult, HudIntent, HudMessage, HudSnapshot, HudT
 import { hudAvatarBot, hudBotStatusOf, hudStatusKey, hudTime } from "./hud-format";
 import { BotAvatar } from "@/components/Avatar";
 import { HudModelPicker } from "./HudModelPicker";
+import { hudChatMessage } from "./hud-message";
 
 export function HudConversation({
   bot,
@@ -61,6 +67,10 @@ export function HudConversation({
   const consumedCapture = useRef<string | null>(null);
   const [stick, setStick] = useState(true);
   const messages = tail?.messages ?? [];
+  const presence = tail?.presence;
+  const mentionPeers: MentionPeer[] = snapshot.bots
+    .filter((candidate) => candidate.id !== bot.id)
+    .map((candidate) => ({ name: candidate.name, color: candidate.color }));
 
   useEffect(() => {
     if (!capture || consumedCapture.current === capture.dataUrl) return;
@@ -85,7 +95,7 @@ export function HudConversation({
   useLayoutEffect(() => {
     const element = listRef.current;
     if (element && stick) element.scrollTop = element.scrollHeight;
-  }, [messages.length, stick]);
+  }, [messages.length, presence?.visible, presence?.phrases?.[0], stick]);
 
   const uploadImage = async (file: File): Promise<Attachment | null> => {
     const dataUrl = await new Promise<string | null>((resolve) => {
@@ -195,13 +205,33 @@ export function HudConversation({
       >
         {messages.length === 0 && <p className="px-1 py-6 text-center text-[12px] text-ink-secondary">{t("hud.conversation.empty")}</p>}
         {messages.map((message) => (
-          <ConversationMessage
+          <HudMessageRow
             key={message.id}
             message={message}
+            botId={bot.id}
             threadId={threadId}
+            mentionPeers={mentionPeers}
+            live={presence?.visible === true}
             onReply={() => { setReplyTo(message); }}
           />
         ))}
+        {presence?.visible && (
+          <div data-hud-presence className="mt-1">
+            <TurnPresence
+              avatar={<BotAvatar bot={hudAvatarBot(bot)} state={presence.working ? "working" : "thinking"} size={28} forward={false} lookAround={1} trackPointer={false} />}
+              visible={presence.visible}
+              phrases={presence.phrases}
+              phase={presence.phase}
+              seed={`${bot.id}:${threadId}:${presence.since ?? ""}`}
+              since={presence.since ?? null}
+              size={presence.size}
+              hover={presence.hover}
+              quiet={presence.quiet}
+              card={presence.steps?.length || presence.tail?.length ? <NowCard steps={presence.steps ?? []} tail={presence.tail} /> : undefined}
+              cardLabel={t("chat.now.title", { name: bot.name })}
+            />
+          </div>
+        )}
       </div>
 
       <div className="border-t border-hairline/40 px-2.5 pb-2 pt-1.5">
@@ -302,39 +332,69 @@ export function HudConversation({
   );
 }
 
-function ConversationMessage({
+function HudMessageRow({
   message,
+  botId,
   threadId,
+  mentionPeers,
+  live,
   onReply,
 }: {
   message: HudMessage;
+  botId: string;
   threadId: string;
+  mentionPeers: readonly MentionPeer[];
+  live: boolean;
   onReply: () => void;
 }) {
+  if (message.kind === "activity") {
+    if (!message.tool) return null;
+    return (
+      <div data-hud-activity className="mb-2 flex w-full justify-start">
+        <ActivityRow message={hudChatMessage(message)} live={live && message.tool.ok === undefined} />
+      </div>
+    );
+  }
   const user = message.role === "user";
   const text = message.text ?? "";
   const images = (message.attachments ?? []).filter((attachment) => attachment.kind === "image").map((attachment) => attachment.path);
   const files = (message.attachments ?? []).filter((attachment) => attachment.kind === "file").map((attachment) => ({ path: attachment.path, name: attachment.name }));
   return (
-    <article className={cn("group relative mb-2.5 flex flex-col", user ? "items-end" : "items-start")}>
-      <div className={cn("max-w-[92%] rounded-xl px-2.5 py-1.5 text-[12.5px] leading-relaxed", user ? "bg-raised text-ink" : "text-ink")}>
-        {message.kind === "activity" ? (
-          <p className="text-[11.5px] text-ink-secondary">
-            {message.tool ? `${message.tool.name}${message.tool.ok === false ? ` · ${t("hud.conversation.toolFailed")}` : ""}` : t("chat.activity.thinking")}
-          </p>
-        ) : text ? (
-          user ? <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text}</p>
-            : <ChatMarkdown text={text} message={{ threadId, messageId: message.id }} />
-        ) : null}
-        {images.length > 0 && <AttachmentGallery images={images} files={files} message={{ threadId, messageId: message.id }} className="mt-1" />}
-      </div>
-      <div className="mt-0.5 flex items-center gap-1 text-[10px] text-ink-tertiary">
-        <time dateTime={new Date(message.at).toISOString()}>{hudTime(message.at)}</time>
-        <span className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
-          {text && <CopyButton text={text} />}
+    <TranscriptRow
+      side={user ? "user" : "bot"}
+      surface="hud"
+      className="mb-2"
+      actions={
+        <MessageActions side={user ? "user" : "bot"}>
           <ReplyAction onReply={onReply} />
-        </span>
-      </div>
-    </article>
+          {text ? <CopyButton text={text} className={messageActionClass} /> : null}
+        </MessageActions>
+      }
+      timestamp={hudTime(message.at)}
+      timestampClassName="self-end pb-1 text-[11px] tabular-nums text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 touch:opacity-100"
+      bubbleClassName={cn(
+        "w-fit max-w-[92%] rounded-2xl px-3 py-2 text-[12.5px] leading-relaxed text-ink",
+        user ? "whitespace-pre-wrap bg-bubble-user [overflow-wrap:anywhere]" : "bg-card",
+      )}
+      title={new Date(message.at).toLocaleString()}
+    >
+      {text ? (
+        user ? (
+          <UserText text={text} botId={botId} threadId={threadId} messageId={message.id} mentionPeers={mentionPeers} />
+        ) : (
+          <MessageBoundary fallbackText={text}>
+            <BotText text={text} botId={botId} threadId={threadId} messageId={message.id} mentionPeers={mentionPeers} />
+          </MessageBoundary>
+        )
+      ) : null}
+      {images.length > 0 && (
+        <AttachmentGallery
+          images={images}
+          files={files}
+          message={{ threadId, messageId: message.id }}
+          className={text ? "mt-1" : undefined}
+        />
+      )}
+    </TranscriptRow>
   );
 }
