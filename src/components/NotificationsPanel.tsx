@@ -1,33 +1,17 @@
 import { useEffect, useState } from "react";
-import { AlertTriangle, AtSign, Bell, CheckCircle2, CircleHelp, Clock, HandHelping, Info, LogIn, Newspaper, Pin, RotateCcw, Wallet, X, type LucideIcon } from "lucide-react";
+import { Bell, Pin, X } from "lucide-react";
 import { api, useStore, openNotificationTarget, type Action } from "@/state/store";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { setNotificationTrayPinned } from "@/lib/notification-preferences";
 import { useShowThreads } from "@/lib/thread-preferences";
-import type { LocaleKey } from "@/locales";
 import { BotAvatar, type BotAvatarProps } from "./Avatar";
 import { threadUpdatedLabel } from "./SidebarThreadRow";
-import type { NotificationLogEntry, NotifyKind } from "../../shared/notification";
+import type { NotificationLogEntry } from "../../shared/notification";
+import { KIND_LOOK } from "./notification-kind-look";
 import { Select } from "./Select";
 
-const KIND_LOOK: Record<NotifyKind, { Icon: LucideIcon; className: string; status: LocaleKey }> = {
-  done: { Icon: CheckCircle2, className: "text-success", status: "notifications.status.done" },
-  "delegation-settled": { Icon: CheckCircle2, className: "text-success", status: "notifications.status.done" },
-  approval: { Icon: HandHelping, className: "text-warning", status: "notifications.status.approval" },
-  question: { Icon: CircleHelp, className: "text-warning", status: "notifications.status.question" },
-  "sign-in": { Icon: LogIn, className: "text-warning", status: "notifications.status.signIn" },
-  mention: { Icon: AtSign, className: "text-accent", status: "notifications.status.mention" },
-  incident: { Icon: AlertTriangle, className: "text-danger", status: "notifications.status.incident" },
-  "turn-failed": { Icon: AlertTriangle, className: "text-danger", status: "notifications.status.failed" },
-  "routine-failed": { Icon: AlertTriangle, className: "text-danger", status: "notifications.status.failed" },
-  "routine-deferred": { Icon: RotateCcw, className: "text-accent", status: "notifications.status.deferred" },
-  spend: { Icon: Wallet, className: "text-accent", status: "notifications.status.spend" },
-  brief: { Icon: Newspaper, className: "text-accent", status: "notifications.status.brief" },
-  wait: { Icon: CheckCircle2, className: "text-success", status: "notifications.status.done" },
-  notice: { Icon: Info, className: "text-accent", status: "notifications.status.notice" },
-  "workflow-waiting": { Icon: Clock, className: "text-warning", status: "notifications.status.workflowWaiting" },
-};
+export { KIND_LOOK } from "./notification-kind-look";
 
 interface TitledThread { threadId: string; title: string }
 interface ThreadLookupState {

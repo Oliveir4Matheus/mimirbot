@@ -109,6 +109,39 @@ const bridge = {
     menu: (options) => ipcRenderer.invoke("workspaces:menu", ...(options?.from === "howto" ? ["howto"] : [])),
     line: () => ipcRenderer.invoke("workspaces:line"),
   },
+  /** The HUD projects this window's state; these four calls are the whole bridge. */
+  hud: isLocalPage ? {
+    publish: (snapshot) => ipcRenderer.send("hud:publish", snapshot),
+    toggle: (visible) => ipcRenderer.invoke("hud:toggle", visible),
+    minimizeAndShow: () => ipcRenderer.invoke("hud:minimize-and-show"),
+    prefs: () => ipcRenderer.invoke("hud:prefs"),
+    setPrefs: (patch) => ipcRenderer.invoke("hud:set-prefs", patch),
+    resetPrefs: () => ipcRenderer.invoke("hud:reset-prefs"),
+    displays: () => ipcRenderer.invoke("hud:displays"),
+    visible: () => ipcRenderer.sendSync("hud:visible") === true,
+    onIntent: (cb) => {
+      const handler = (_event, intent) => cb(intent);
+      ipcRenderer.on("hud:intent", handler);
+      return () => ipcRenderer.removeListener("hud:intent", handler);
+    },
+    onVisibility: (cb) => {
+      const handler = (_event, visible) => cb(visible === true);
+      ipcRenderer.on("hud:visibility", handler);
+      return () => ipcRenderer.removeListener("hud:visibility", handler);
+    },
+    onPrefs: (cb) => {
+      const handler = (_event, prefs) => cb(prefs);
+      ipcRenderer.on("hud:prefs-changed", handler);
+      return () => ipcRenderer.removeListener("hud:prefs-changed", handler);
+    },
+    onRequestState: (cb) => {
+      const handler = () => cb();
+      ipcRenderer.on("hud:request-state", handler);
+      return () => ipcRenderer.removeListener("hud:request-state", handler);
+    },
+    sendThread: (tail) => ipcRenderer.send("hud:thread", tail),
+    notice: (notice) => ipcRenderer.send("hud:notice", notice),
+  } : undefined,
   getCapabilities: () => ipcRenderer.invoke("desktop:capabilities"),
   onCapabilitiesChanged: (cb) => {
     const handler = (_event, capabilities) => cb(capabilities);

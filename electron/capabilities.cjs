@@ -24,6 +24,28 @@ function linuxSession(platform, env) {
   return "headless";
 }
 
+
+/**
+ * The HUD's own session guess. Electron has no reliable "backend" API here, so
+ * --ozone-platform / ELECTRON_OZONE_PLATFORM_HINT win when present. Without
+ * them, XWayland (DISPLAY plus WAYLAND_DISPLAY) is treated as X11: the HUD can
+ * position itself there, while a compositor may ignore the same call on Wayland.
+ */
+function hudSession(platform, env, ozonePlatform = "") {
+  if (platform !== "linux") return "unknown";
+  const hinted = String(ozonePlatform || env.ELECTRON_OZONE_PLATFORM_HINT || "").toLowerCase();
+  if (hinted === "x11") return "x11";
+  if (hinted === "wayland") return "wayland";
+  const declared = String(env.XDG_SESSION_TYPE ?? "").toLowerCase();
+  if (declared === "wayland") return "wayland";
+  if (declared === "x11" || declared === "xorg") return "x11";
+  // XWayland exposes both; without an explicit backend, prefer the one that can place the window.
+  if (env.WAYLAND_DISPLAY && env.DISPLAY) return "x11";
+  if (env.DISPLAY) return "x11";
+  if (env.WAYLAND_DISPLAY) return "wayland";
+  return "headless";
+}
+
 function linuxLocalControlSupport(platform, env) {
   if (platform !== "linux") {
     return Object.freeze({
@@ -90,10 +112,12 @@ function desktopCapabilities({
   homeDir = require("node:os").homedir(),
   // A remote server's page: this computer's screen, voice and local control are never on offer.
   remote = false,
+  ozonePlatform = process.argv.find((arg) => arg.startsWith("--ozone-platform="))?.slice("--ozone-platform=".length) ?? "",
 } = {}) {
   const hostPlatform = normalizedPlatform(platform);
   const isMac = hostPlatform === "darwin";
   const hostSession = linuxSession(hostPlatform, env);
+  const hudHostSession = hudSession(hostPlatform, env, ozonePlatform);
   const linuxPreview = hostPlatform === "linux" && hostSession !== "headless";
   const localAvailable = localComputerReady(hostPlatform, localConnection);
   const localStatus = localAvailable ? "ready" :
@@ -111,6 +135,17 @@ function desktopCapabilities({
     screenPreview.reasonCode =
       hostPlatform === "linux" ? "headless-session" : "unsupported-platform";
   }
+  const botHud = {
+    available: !remote && hostPlatform !== "darwin" && hudHostSession !== "headless",
+    session: hudHostSession,
+    edgePinned: hostPlatform === "win32" || hudHostSession === "x11",
+    capture:
+      hostPlatform === "win32" || hudHostSession === "x11"
+        ? "direct"
+        : hudHostSession === "wayland"
+          ? "portal"
+          : "none",
+  };
   const dictation = {
     available: isMac,
     engine: isMac ? "apple-speech" : "none",
@@ -162,6 +197,7 @@ function desktopCapabilities({
   if (remote) {
     const unavailable = { reasonCode: "remote-server" };
     Object.assign(screenPreview, { available: false, interaction: "none" }, unavailable);
+    Object.assign(botHud, { available: false, edgePinned: false, capture: "none" }, unavailable);
     Object.assign(dictation, { available: false, engine: "none", onDevice: false }, unavailable);
     Object.assign(localComputer, {
       available: false,
@@ -197,6 +233,7 @@ function desktopCapabilities({
     windowChrome:
       isMac ? "mac-inset" : hostPlatform === "win32" ? "win-caption" : "native",
     screenPreview,
+    botHud,
     dictation,
     localComputer,
   };
@@ -212,6 +249,7 @@ function connectionEnabled(platform, connection) {
 module.exports = {
   connectionEnabled,
   desktopCapabilities,
+  hudSession,
   linuxLocalControlSupport,
   linuxSession,
   localComputerReady,

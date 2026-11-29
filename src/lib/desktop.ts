@@ -11,6 +11,13 @@ const browserCapabilities: DesktopCapabilities = {
     interaction: "none",
     reasonCode: "desktop-app-required",
   },
+  botHud: {
+    available: false,
+    session: "unknown",
+    edgePinned: false,
+    capture: "none",
+    reasonCode: "desktop-app-required",
+  },
   dictation: {
     available: false,
     engine: "none",
@@ -31,7 +38,12 @@ let cacheRevision = 0;
 
 export function initialDesktopCapabilities(): DesktopCapabilities {
   const platform = typeof window === "undefined" ? undefined : window.ogb?.platform;
-  if (!platform) return browserCapabilities;
+  const hudAvailable = typeof window !== "undefined" && Boolean(window.ogb?.hud);
+  if (!platform) {
+    return hudAvailable
+      ? { ...browserCapabilities, botHud: { ...browserCapabilities.botHud, available: true, capture: "portal" } }
+      : browserCapabilities;
+  }
   const isMac = platform === "darwin";
   const dictation: DesktopCapabilities["dictation"] = {
     available: isMac,
@@ -47,6 +59,12 @@ export function initialDesktopCapabilities(): DesktopCapabilities {
       label: platform === "darwin" ? "macOS" : platform === "linux" ? "Linux" : platform === "win32" ? "Windows" : "Desktop",
     },
     windowChrome: isMac ? "mac-inset" : platform === "win32" ? "win-caption" : "native",
+    botHud: {
+      ...browserCapabilities.botHud,
+      available: hudAvailable && !isMac,
+      capture: platform === "win32" ? "direct" : "portal",
+      edgePinned: platform === "win32",
+    },
     dictation,
   };
 }

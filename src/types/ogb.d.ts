@@ -41,6 +41,13 @@ const __APP_VERSION__: string;
       interaction: "direct" | "portal-picker" | "none";
       reasonCode?: string;
     };
+    botHud: {
+      available: boolean;
+      session: "x11" | "wayland" | "headless" | "unknown";
+      edgePinned: boolean;
+      capture: "direct" | "portal" | "none";
+      reasonCode?: string;
+    };
     dictation: {
       available: boolean;
       engine: "apple-speech" | "none";
@@ -118,6 +125,8 @@ const __APP_VERSION__: string;
       /** This app's own version, and whether this page is this app's own: false on a server added in the Server menu,
        * whose page carries that server's version. Absent in desktop builds before it. */
       app?: { version: string; ownPage: boolean };
+      /** This page is the app's own local workspace: the HUD projection and its intents. */
+      hud?: HudHostBridge;
       organization?: import("../../electron/managed-desktop.mjs").ManagedDesktopBridge;
       cloudAccount?: import("../../electron/cloud-account.mjs").CloudAccountBridge;
       /** "Let my bots use this Mac" (this PC, this computer), on My Cloud's own page in this app: its one switch and
@@ -465,3 +474,45 @@ export type AndroidDeviceInput =
     }
   | { type: "key"; key: string; width?: number; height?: number }
   | { type: "text"; text: string; width?: number; height?: number };
+
+/** The bridge the main renderer uses to publish the HUD projection and receive its intents. */
+export interface HudHostBridge {
+  publish(snapshot: import("../../shared/bot-hud").HudSnapshot): void;
+  toggle(visible?: boolean): Promise<boolean>;
+  minimizeAndShow(): Promise<boolean>;
+  prefs(): Promise<{ prefs: import("../../shared/bot-hud").HudPrefs; displays: import("../../shared/bot-hud").HudDisplay[]; shortcut: { ok: boolean; accelerator: string | null; fallbackUsed: boolean; reason: string | null } | null }>;
+  setPrefs(patch: Partial<import("../../shared/bot-hud").HudPrefs>): Promise<import("../../shared/bot-hud").HudPrefsResult>;
+  resetPrefs(): Promise<import("../../shared/bot-hud").HudPrefsResult>;
+  displays(): Promise<import("../../shared/bot-hud").HudDisplay[]>;
+  visible(): boolean;
+  onIntent(callback: (intent: import("../../shared/bot-hud").HudIntent) => void): () => void;
+  onVisibility(callback: (visible: boolean) => void): () => void;
+  onRequestState?(callback: () => void): () => void;
+  onPrefs?(callback: (prefs: import("../../shared/bot-hud").HudPrefs) => void): () => void;
+  sendThread(tail: import("../../shared/bot-hud").HudThreadTail): void;
+  notice(notice: { kind: "error" | "info"; message: string }): void;
+}
+
+/** The HUD page's own bridge; it has no Node, files, clipboard or credentials. */
+export interface HudPageBridge {
+  softwareRendering?: boolean;
+  state(): Promise<import("../../shared/bot-hud").HudSnapshot | null>;
+  onState(callback: (snapshot: import("../../shared/bot-hud").HudSnapshot) => void): () => void;
+  onVisibility(callback: (visible: boolean) => void): () => void;
+  onThread(callback: (tail: import("../../shared/bot-hud").HudThreadTail) => void): () => void;
+  onCaptureRequest(callback: (mode: "area" | "screen") => void): () => void;
+  onShortcut(callback: (result: { ok: boolean; accelerator: string | null; fallbackUsed: boolean; reason: string | null }) => void): () => void;
+  onNotice(callback: (notice: { kind: "error" | "info"; message: string }) => void): () => void;
+  onWarning(callback: (warning: { code: string }) => void): () => void;
+  intent(intent: import("../../shared/bot-hud").HudIntent): void;
+  setSurfaces(surfaces: { dock?: boolean; preview?: boolean; conversation?: boolean }): void;
+  setInteractive(interactive: boolean): void;
+  setOverlay(open: boolean): void;
+  capture(mode: "area" | "screen"): Promise<{ ok: true; result: import("../../shared/bot-hud").HudCaptureResult } | { ok: false; error: { code: string; message: string } }>;
+}
+
+declare global {
+  interface Window {
+    ogbHud?: HudPageBridge;
+  }
+}

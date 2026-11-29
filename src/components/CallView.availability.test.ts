@@ -15,6 +15,7 @@ function capabilities(
     },
     windowChrome: "mac-inset",
     screenPreview: { available: true, interaction: "direct" },
+    botHud: { available: true, session: "x11", edgePinned: true, capture: "direct" },
     dictation,
     localComputer: {
       available: true,

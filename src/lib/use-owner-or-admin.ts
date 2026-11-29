@@ -22,9 +22,13 @@ function lookUp(): void {
     });
 }
 
-export function useOwnerOrAdmin(): boolean | null {
-  const [allowed, setAllowed] = useState<boolean | null>(known ?? (retry ? false : null));
+export function useOwnerOrAdmin(override?: boolean | null): boolean | null {
+  const [allowed, setAllowed] = useState<boolean | null>(override !== undefined ? override : known ?? (retry ? false : null));
   useEffect(() => {
+    if (override !== undefined) {
+      setAllowed(override);
+      return;
+    }
     listeners.add(setAllowed);
     if (known !== null) setAllowed(known);
     else if (retry) setAllowed(false);
@@ -32,6 +36,6 @@ export function useOwnerOrAdmin(): boolean | null {
     return () => {
       listeners.delete(setAllowed);
     };
-  }, []);
-  return allowed;
+  }, [override]);
+  return override !== undefined ? override : allowed;
 }

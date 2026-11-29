@@ -446,12 +446,15 @@ export function ModelPicker({
   className,
   contained = false,
   label,
+  authority,
 }: {
   bot: Bot;
   threadId?: string;
   className?: string;
   contained?: boolean;
   label?: ReactNode;
+  /** The HUD knows its authority from the snapshot; absent, the app looks it up. */
+  authority?: boolean | null;
 }) {
   const { state, dispatch: storeDispatch, refreshInstances, refreshModels: refreshInstanceModels } = useStore();
   const [open, setOpen] = useState(false);
@@ -464,7 +467,7 @@ export function ModelPicker({
   const [probingLocal, setProbingLocal] = useState<string | null>(null);
   const [scope, setScope] = useState<"bot" | "thread">("thread");
   const advanced = useAdvancedMode();
-  const ownerOrAdmin = useOwnerOrAdmin();
+  const ownerOrAdmin = useOwnerOrAdmin(authority);
   // A guest changes only their own conversation's model, never the shared bot's default; thread-only until
   // authority loads.
   const simpleUpdatesBotDefault = ownerOrAdmin === true;

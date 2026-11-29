@@ -18,8 +18,10 @@ const whereItLives = (environment) => (environment.kind === "local" ? environmen
  *   menu lists only the other saved servers, with Back to My Cloud, and is absent without any.
  * @param {{ checked: boolean, onToggle: (on: boolean) => void } | null} [input.openAtLogin] Open at Login, in the app
  *   menu on macOS and the File menu elsewhere; absent when this build cannot add a login item.
+ * @param {{ available: boolean, checked: boolean, accelerator: string, onToggle: () => void } | null} [input.botHud]
+ *   The Bot HUD toggle in View; the accelerator only labels the menu item.
  */
-export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onOrganizationSignIn, onAddCloud, sublabels = {}, home = null, openAtLogin = null }) {
+export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFromClipboard, onConnect, onForget, onOpenSettings, onOrganizationSignIn, onAddCloud, sublabels = {}, home = null, openAtLogin = null, botHud = null }) {
   const isMac = process.platform === "darwin";
   const active = environments.find((e) => e.id === activeId) ?? null;
   const others = home ? environments.filter((e) => e.origin !== home.origin && e.kind !== "local") : [];
@@ -58,12 +60,39 @@ export function buildApplicationMenu({ environments, activeId, onSwitch, onAddFr
     ],
   };
   const atLogin = openAtLogin ? [{ id: "open-at-login", label: "Open at Login", type: "checkbox", checked: openAtLogin.checked, click: () => openAtLogin.onToggle(!openAtLogin.checked) }] : [];
+  const hudItem = botHud ? [
+    { type: "separator" },
+    {
+      id: "toggle-bot-hud",
+      label: botHud.available ? (botHud.checked ? "Hide Bot HUD" : "Show Bot HUD") : "Bot HUD unavailable",
+      type: "checkbox",
+      checked: botHud.available && botHud.checked,
+      enabled: botHud.available,
+      ...(botHud.available && botHud.accelerator ? { accelerator: botHud.accelerator } : {}),
+      click: () => botHud.available && botHud.onToggle(),
+    },
+  ] : [];
+  const viewMenu = {
+    label: "View",
+    submenu: [
+      { role: "reload" },
+      { role: "forceReload" },
+      { role: "toggleDevTools" },
+      { type: "separator" },
+      { role: "resetZoom" },
+      { role: "zoomIn" },
+      { role: "zoomOut" },
+      { type: "separator" },
+      { role: "togglefullscreen" },
+      ...hudItem,
+    ],
+  };
   const template = [
     ...(isMac ? [{ label: app.name, submenu: [{ role: "about" }, { label: "Preferences…", accelerator: "CmdOrCtrl+,", click: () => onOpenSettings() }, ...atLogin, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] }] : []),
     !isMac && openAtLogin ? { label: "File", submenu: [...atLogin, { type: "separator" }, { role: "quit" }] } : { role: "fileMenu" },
     { role: "editMenu" },
     ...(home && !others.length ? [] : [server]),
-    { role: "viewMenu" },
+    viewMenu,
     { role: "windowMenu" },
   ];
   return Menu.buildFromTemplate(template);
