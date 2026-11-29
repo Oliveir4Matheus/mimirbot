@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { SquarePen, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
-import type { HudBot, HudSnapshot } from "../../shared/bot-hud";
+import type { HudBot, HudSnapshot, HudThreadRef } from "../../shared/bot-hud";
+import { orderedThreadList } from "../../shared/wire";
 import { hudBotStatusOf, hudAvatarBot, hudInstanceList, hudModelLabel, hudStatusKey } from "./hud-format";
 import { BotAvatar } from "@/components/Avatar";
 import { BotModelBadge } from "@/components/BotModelBadge";
+import { ConversationPages, ConversationRows, ConversationSearchBox, ConversationTools, CONVERSATIONS_PER_PAGE, useConversationPage } from "@/components/bot-panel/ConversationsList";
 import { HudNotificationList } from "./HudNotificationList";
 import { hudNotificationOrder } from "../../shared/bot-hud";
 
@@ -31,19 +33,29 @@ export function HudBotDock({
   const model = hudModelLabel(bot, snapshot.instances);
   const entries = hudNotificationOrder(snapshot.notifications.filter((entry) => entry.botId === bot.id && !entry.read));
   const threads = useMemo(() => {
-    const seen = new Map<string, string>();
-    seen.set(bot.threadId, bot.title || bot.name);
-    for (const thread of Object.values(snapshot.threads)) {
-      if (thread.botId === bot.id) seen.set(thread.threadId, thread.title);
-    }
-    for (const running of bot.running) seen.set(running.threadId, running.title);
-    for (const entry of entries) seen.set(entry.threadId, snapshot.threads[entry.threadId]?.title ?? entry.title);
-    return [...seen.entries()].map(([threadId, title]) => ({ threadId, title }));
+    const seen = new Map<string, HudThreadRef>();
+    const add = (ref: HudThreadRef) => { if (!seen.has(ref.threadId)) seen.set(ref.threadId, ref); };
+    for (const thread of Object.values(snapshot.threads)) if (thread.botId === bot.id) add(thread);
+    add({ threadId: bot.threadId, botId: bot.id, title: bot.title || bot.name });
+    for (const running of bot.running) add({ threadId: running.threadId, botId: bot.id, title: running.title, busy: true });
+    for (const entry of entries) add({ threadId: entry.threadId, botId: bot.id, title: snapshot.threads[entry.threadId]?.title ?? entry.title });
+    return orderedThreadList([...seen.values()]);
   }, [bot, entries, snapshot.threads]);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const needle = query.trim().toLowerCase();
+  const visible = useMemo(
+    () => (needle ? threads.filter((thread) => thread.title.toLowerCase().includes(needle)) : threads),
+    [needle, threads],
+  );
+  const { pages, current, start, setPage, reset } = useConversationPage(visible.length);
+  const shown = visible.slice(start, start + CONVERSATIONS_PER_PAGE);
+  const stopSearching = () => { setQuery(""); reset(); setSearching(false); };
   const [selectedThread, setSelectedThread] = useState(entries.at(-1)?.threadId ?? bot.running[0]?.threadId ?? threads[0]?.threadId ?? "");
   useEffect(() => {
     if (!threads.some((thread) => thread.threadId === selectedThread)) setSelectedThread(threads[0]?.threadId ?? "");
   }, [selectedThread, threads]);
+
 
   return (
     <section
@@ -63,15 +75,6 @@ export function HudBotDock({
             {t(hudStatusKey(status))}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onNewChat(bot.id)}
-          aria-label={t("hud.dock.newChat")}
-          title={t("hud.dock.newChat")}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <SquarePen size={15} />
-        </button>
         <button
           type="button"
           onClick={onClose}
@@ -97,13 +100,30 @@ export function HudBotDock({
       </section>
 
       <section aria-label={t("hud.dock.recent")} data-hud-recent className="border-b border-hairline/40 px-3.5 py-2.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{t("hud.dock.recent")}</h3>
-        {threads.length === 0 ? (
-          <p className="mt-1.5 text-[12px] text-ink-secondary">{t("hud.dock.recentEmpty")}</p>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wide text-ink-tertiary">{t("hud.dock.recent")}</h3>
+          <ConversationTools
+            searching={searching}
+            onToggleSearch={() => (searching ? stopSearching() : setSearching(true))}
+            onNew={() => onNewChat(bot.id)}
+          />
+        </div>
+        {searching && (
+          <ConversationSearchBox
+            value={query}
+            onChange={(value) => { setQuery(value); reset(); }}
+            onEscape={stopSearching}
+            placeholder={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
+          />
+        )}
+        {shown.length === 0 ? (
+          <p className="mt-1.5 text-[12px] text-ink-secondary">
+            {needle ? t("task.noMatch", { query: query.trim() }) : t("hud.dock.recentEmpty")}
+          </p>
         ) : (
-          <ul className="mt-1.5 space-y-0.5">
-            {threads.slice(0, 10).map((thread) => (
-              <li key={thread.threadId}>
+          <ConversationRows pages={pages}>
+            {shown.map((thread) => (
+              <div role="listitem" key={thread.threadId}>
                 <button
                   type="button"
                   onClick={() => { setSelectedThread(thread.threadId); onOpenConversation(thread.threadId); }}
@@ -112,10 +132,11 @@ export function HudBotDock({
                   <span className="min-w-0 flex-1 truncate">{thread.title}</span>
                   {thread.threadId === bot.threadId && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />}
                 </button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </ConversationRows>
         )}
+        <ConversationPages current={current} pages={pages} onPage={setPage} />
       </section>
 
       <div className="flex items-center gap-2 border-b border-hairline/40 px-3.5 py-2">

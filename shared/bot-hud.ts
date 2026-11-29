@@ -160,6 +160,11 @@ export interface HudThreadRef {
   title: string;
   modelSelection?: ModelSelection;
   busy?: boolean;
+  /** Same fields the app orders its thread list by. */
+  pinned?: boolean;
+  createdAt?: number;
+  updatedAt?: number;
+  lastThreadOrderAt?: number;
 }
 
 export interface HudSnapshot {

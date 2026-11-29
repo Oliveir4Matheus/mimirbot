@@ -98,7 +98,19 @@ function threadTitles(bots: readonly Bot[], groups: readonly Group[]): Record<st
   for (const bot of bots) {
     threads[bot.threadId] = threads[bot.threadId] ?? { threadId: bot.threadId, botId: bot.id, title: bot.title || bot.name, modelSelection: bot.modelSelection };
     for (const task of bot.tasks ?? []) {
-      threads[task.threadId] = { threadId: task.threadId, botId: bot.id, title: task.title, ...(task.modelSelection ? { modelSelection: task.modelSelection } : {}), ...(task.busy ? { busy: true } : {}) };
+      if (task.routineRunId) continue;
+      if (task.archivedAt !== undefined && task.threadId !== bot.threadId) continue;
+      threads[task.threadId] = {
+        threadId: task.threadId,
+        botId: bot.id,
+        title: task.title,
+        ...(task.modelSelection ? { modelSelection: task.modelSelection } : {}),
+        ...(task.busy ? { busy: true } : {}),
+        ...(task.pinned ? { pinned: true } : {}),
+        ...(task.createdAt ? { createdAt: task.createdAt } : {}),
+        ...(task.updatedAt ? { updatedAt: task.updatedAt } : {}),
+        ...(task.lastThreadOrderAt ? { lastThreadOrderAt: task.lastThreadOrderAt } : {}),
+      };
     }
   }
   for (const group of groups) {

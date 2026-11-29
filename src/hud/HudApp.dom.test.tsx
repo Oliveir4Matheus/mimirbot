@@ -29,6 +29,7 @@ const snapshot: HudSnapshot = {
 };
 
 const intent = vi.fn();
+const setSurfaces = vi.fn();
 let currentSnapshot: HudSnapshot = snapshot;
 let root: ReturnType<typeof createRoot> | null = null;
 
@@ -42,7 +43,7 @@ beforeEach(() => {
     onShortcut: () => () => {},
     onNotice: () => () => {},
     intent,
-    setSurfaces: vi.fn(),
+    setSurfaces,
     setInteractive: vi.fn(),
     setOverlay: vi.fn(),
     capture: async () => ({ ok: false, error: { code: "unavailable", message: "" } }),
@@ -94,6 +95,20 @@ describe("HudApp", () => {
     expect(host.querySelector("textarea")).toBeTruthy();
     expect(host.textContent).toContain("Research");
     expect(host.querySelector('[data-tour="model"]')).toBeTruthy();
+  });
+
+  it("widens the window while the capture menu is open, so the menu stays inside it", async () => {
+    const { HudApp } = await import("./HudApp");
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<HudApp />); });
+    await flush();
+    setSurfaces.mockClear();
+    await click("Share a screen capture");
+    expect(setSurfaces.mock.calls.at(-1)?.[0]).toMatchObject({ dock: true, conversation: false });
+    await click("Select an area");
+    expect(setSurfaces.mock.calls.at(-1)?.[0]).toMatchObject({ dock: false });
   });
 
   it("warns once when Wayland cannot pin the edge", async () => {

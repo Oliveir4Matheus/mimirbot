@@ -1,7 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
-import { cn } from "@/lib/cn";
 import { llmThreadTitlesEnabled } from "@/lib/feature-flags";
 import { activeLocale, t } from "@/lib/i18n";
 import { SIDEBAR_INLINE, useMediaQuery } from "@/lib/use-media-query";
@@ -10,10 +8,11 @@ import { lastLine } from "../sidebar-preview";
 import { isArchived, orderedThreadList, SidebarThreadRow, stampClock, threadRecency, threadRowActions, useRelativeNow } from "../SidebarThreadRow";
 import { filterTasks } from "../TaskPicker";
 import { CardLabel } from "./rows";
+import { CONVERSATIONS_PER_PAGE, ConversationPages, ConversationRows, ConversationSearchBox, ConversationTools } from "./ConversationsList";
 
-export const CONVERSATIONS_PER_PAGE = 10;
+export { CONVERSATIONS_PER_PAGE };
+
 /** Ten rows without a last line; a page taller than this raises the reserve, so the pager never moves between pages. */
-const PAGE_MIN_HEIGHT = "22.5rem";
 const LAST_LINE_PAGE = 8;
 const MAX_CACHED = 200;
 
@@ -62,8 +61,6 @@ export function BotConversations({ bot }: { bot: Bot }) {
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [page, setPage] = useState(0);
-  const [tallest, setTallest] = useState(0);
-  const listRef = useRef<HTMLDivElement>(null);
   const generatedTitles = llmThreadTitlesEnabled(state.config);
   const actions = useMemo(() => {
     const { onRename, onRegenerateTitle, onDelete, onMove, onPin } = threadRowActions(bot.id, dispatch, generatedTitles);
@@ -98,11 +95,6 @@ export function BotConversations({ bot }: { bot: Bot }) {
   const shown = everything.slice(start, start + CONVERSATIONS_PER_PAGE);
   const project = bot.projects?.find((folder) => folder.id === bot.tasks?.find((task) => task.threadId === bot.threadId)?.projectId);
 
-  useLayoutEffect(() => {
-    const height = listRef.current?.offsetHeight ?? 0;
-    if (height > tallest) setTallest(height);
-  });
-
   const finish = () => {
     if (phone) dispatch({ type: "toggleSettings", open: false });
   };
@@ -124,60 +116,23 @@ export function BotConversations({ bot }: { bot: Bot }) {
   return (
     <section data-panel-card="conversations" aria-labelledby={labelId}>
       <CardLabel action={
-        <span className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            data-conversations-search
-            aria-label={t("botPanel.conversations.search")}
-            title={t("botPanel.conversations.search")}
-            aria-pressed={searching}
-            onClick={() => (searching ? stopSearching() : setSearching(true))}
-            className={cn("flex size-7 items-center justify-center rounded-full hover:bg-ink/[0.06] hover:text-ink", searching && "bg-ink/[0.06] text-ink")}
-          >
-            <Search size={14} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            data-conversations-new
-            aria-label={t("botPanel.conversations.new")}
-            title={t("botPanel.conversations.new")}
-            onClick={startNew}
-            className="flex size-7 items-center justify-center rounded-full hover:bg-ink/[0.06] hover:text-ink"
-          >
-            <Plus size={15} aria-hidden="true" />
-          </button>
-        </span>
+        <ConversationTools
+          searching={searching}
+          onToggleSearch={() => (searching ? stopSearching() : setSearching(true))}
+          onNew={startNew}
+        />
       }>
         <span id={labelId}>{t("botPanel.conversations.title")}</span>
       </CardLabel>
       {searching && (
-        <input
-          autoFocus
-          type="search"
-          data-conversations-query
+        <ConversationSearchBox
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(0);
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Escape") return;
-            event.preventDefault();
-            event.stopPropagation();
-            stopSearching();
-          }}
+          onChange={(value) => { setQuery(value); setPage(0); }}
+          onEscape={stopSearching}
           placeholder={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
-          aria-label={t("botPanel.conversations.searchPlaceholder", { name: bot.name })}
-          className="mb-1.5 w-full rounded-[10px] border border-hairline/60 bg-inset px-3 py-1.5 text-[13px] text-ink outline-none placeholder:text-ink-tertiary focus:border-focus"
         />
       )}
-      <div
-        ref={listRef}
-        role="list"
-        aria-labelledby={labelId}
-        className="flex flex-col gap-px"
-        style={pages > 1 ? { minHeight: `max(${PAGE_MIN_HEIGHT}, ${tallest}px)` } : undefined}
-      >
+      <ConversationRows pages={pages} labelId={labelId}>
         {shown.map((task) => (
           <div role="listitem" key={task.threadId} data-conversation={task.threadId}>
             <SidebarThreadRow
@@ -194,39 +149,11 @@ export function BotConversations({ bot }: { bot: Bot }) {
             />
           </div>
         ))}
-      </div>
+      </ConversationRows>
       {needle && shown.length === 0 && (
         <p className="px-3 py-3 text-[12.5px] text-ink-secondary">{t("task.noMatch", { query: needle })}</p>
       )}
-      {pages > 1 && (
-        <nav data-conversations-pages aria-label={t("botPanel.conversations.title")} className="mt-1 flex items-center justify-between gap-2 px-3 py-1.5">
-          <span className="text-[12.5px] tabular-nums text-ink-secondary">{t("usage.v.pageOf", { page: current + 1, pages })}</span>
-          <span className="flex items-center gap-1">
-            <button
-              type="button"
-              data-conversations-prev
-              disabled={current === 0}
-              onClick={() => setPage(current - 1)}
-              aria-label={t("usage.v.prevPage")}
-              title={t("usage.v.prevPage")}
-              className="flex size-7 items-center justify-center rounded-full hover:bg-ink/[0.06] hover:text-ink disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronLeft size={15} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              data-conversations-next
-              disabled={current >= pages - 1}
-              onClick={() => setPage(current + 1)}
-              aria-label={t("usage.v.nextPage")}
-              title={t("usage.v.nextPage")}
-              className="flex size-7 items-center justify-center rounded-full hover:bg-ink/[0.06] hover:text-ink disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronRight size={15} aria-hidden="true" />
-            </button>
-          </span>
-        </nav>
-      )}
+      <ConversationPages current={current} pages={pages} onPage={setPage} />
     </section>
   );
 }

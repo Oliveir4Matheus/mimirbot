@@ -178,8 +178,10 @@ export function HudApp() {
 
   useEffect(() => {
     if (!bridge) return;
-    bridge.setSurfaces(hudSurfacesFor(ui.conversation ? { ...ui, panel: "rail" } : ui));
-  }, [bridge, ui]);
+    const surfaces = hudSurfacesFor(ui.conversation ? { ...ui, panel: "rail" } : ui);
+    // The capture menu hangs 72px left of the rail, so it needs the dock's width to stay inside the window.
+    bridge.setSurfaces(captureMenu ? { ...surfaces, dock: true } : surfaces);
+  }, [bridge, ui, captureMenu]);
 
   useEffect(() => {
     if (!bridge) return;
