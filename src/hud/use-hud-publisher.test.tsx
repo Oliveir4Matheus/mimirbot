@@ -146,6 +146,20 @@ describe("useHudPublisher", () => {
     expect(sent?.presence?.phrases?.length).toBeGreaterThan(0);
   });
 
+  it("keeps the app's chip messages out of the compact transcript", async () => {
+    const messages = [
+      { id: "m1", role: "user", kind: "text", at: now - 1_000, text: "Run it." },
+      { id: "m2", role: "bot", kind: "digest", at: now - 500, text: "[digest] · no tool activity observed in this turn" },
+      { id: "m3", role: "bot", kind: "text", at: now - 100, text: "Done." },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ messages, hasMore: false }), { status: 200, headers: { "content-type": "application/json" } })));
+    await render(state(), vi.fn());
+    act(() => onIntent!({ type: "watch-thread", botId: "atlas", threadId: "t-atlas" }));
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 320)); });
+    const sent = sendThread.mock.calls.at(-1)?.[0];
+    expect(sent?.messages.map((message: { id: string }) => message.id)).toEqual(["m1", "m3"]);
+  });
+
   it("dispatches a model change for an idle thread and a reply for the composer", async () => {
     const dispatch = vi.fn();
     const idle = state({ bots: [bot({ busy: false, tasks: [{ threadId: "t-idle", title: "Sources", createdAt: now }] })] });

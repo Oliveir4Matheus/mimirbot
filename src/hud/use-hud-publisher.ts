@@ -23,6 +23,9 @@ function toolText(value: string | undefined): string | undefined {
   return value.length > HUD_TOOL_TEXT_MAX ? `${value.slice(0, HUD_TOOL_TEXT_MAX)}\u2026` : value;
 }
 
+/** Kinds ChatView draws as their own chip; the compact transcript only has text and tool rows. */
+const CHIP_KINDS = new Set(["digest", "compaction", "screen", "call"]);
+
 function toHudMessage(message: Message): HudMessage {
   const attachments = (message.attachments ?? [])
     .filter((attachment) => attachment.kind === "image" || attachment.kind === "file")
@@ -201,7 +204,7 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       threadId: raw.threadId,
       botId: raw.botId,
       title: raw.title,
-      messages: raw.messages.slice(-HUD_CONVERSATION_MESSAGES).map(toHudMessage),
+      messages: raw.messages.filter((message) => !CHIP_KINDS.has(message.kind)).slice(-HUD_CONVERSATION_MESSAGES).map(toHudMessage),
       hasMore: raw.hasMore,
       at: Date.now(),
       presence,
