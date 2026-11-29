@@ -180,6 +180,14 @@ async function main() {
   assert.deepEqual(intents.filter((intent) => intent.type === "new-thread").at(-1), { type: "new-thread", botId: "atlas" });
   checks.push("new chat intent");
 
+  await click("Conversations");
+  await waitFor(`Boolean(document.querySelector('[data-hud-conversation-menu]'))`);
+  const picker = await js(`document.querySelector('[data-hud-conversation-menu]').innerText`);
+  assert.match(picker, /Quarterly report/);
+  assert.match(picker, /Sources/);
+  checks.push("conversation picker lists existing threads");
+  await click("Conversations");
+
   await click("Notifications (3)");
   await waitFor(`document.body.innerText.includes("Mark all read")`);
   const bell = await text();

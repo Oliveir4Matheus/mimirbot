@@ -7561,6 +7561,7 @@
   "hud.dock.notifications": "Notifications ({count})",
   "hud.dock.openConversation": "Open conversation",
   "hud.dock.newChat": "New chat",
+  "hud.dock.conversations": "Conversations",
   "hud.dock.conversation": "Conversation",
   "hud.dock.empty": "Nothing delivered yet.",
   "hud.dock.viewLive": "View live",
