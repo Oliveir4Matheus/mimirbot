@@ -159,12 +159,10 @@ export function HudConversation({
           <BotAvatar bot={hudAvatarBot(bot)} state={status === "working" ? "working" : "happy"} size={28} animated={status === "working"} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="flex items-baseline gap-1.5">
-            <span className="max-w-[45%] shrink-0 truncate text-[12.5px] font-semibold text-ink">{bot.name}</span>
-            <span className="shrink-0 text-[10.5px] text-ink-tertiary">·</span>
-            <span className="min-w-0 truncate text-[11.5px] text-ink-secondary">{tail?.title ?? (bot.title || bot.name)}</span>
+          <p className="truncate text-[12.5px] font-semibold text-ink">{bot.name}</p>
+          <p className="truncate text-[10.5px] text-ink-tertiary">
+            {tail?.title ?? (bot.title || bot.name)} · {t(hudStatusKey(status))}
           </p>
-          <p className="text-[10.5px] text-ink-tertiary">{t(hudStatusKey(status))}</p>
         </div>
         <span className="shrink-0">
           <HudModelPicker
