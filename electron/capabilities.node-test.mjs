@@ -22,6 +22,19 @@ test("a remote server's page is told this computer offers no screen, voice or lo
   assert.notEqual(local.host.homeDir, "");
 });
 
+test("a Wayland session with XWayland is forced to X11 so the HUD can pin to the edge", () => {
+  const { forceX11ForHud } = require("./capabilities.cjs");
+  const wayland = { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0", WAYLAND_DISPLAY: "wayland-0" };
+  assert.equal(forceX11ForHud("linux", wayland, []), true);
+  assert.equal(forceX11ForHud("linux", { XDG_SESSION_TYPE: "wayland", WAYLAND_DISPLAY: "wayland-0" }, []), false);
+  assert.equal(forceX11ForHud("linux", { ...wayland, ELECTRON_OZONE_PLATFORM_HINT: "wayland" }, []), false);
+  assert.equal(forceX11ForHud("linux", wayland, ["--ozone-platform=wayland"]), false);
+  assert.equal(forceX11ForHud("linux", { XDG_SESSION_TYPE: "x11", DISPLAY: ":0" }, []), false);
+  const forced = desktopCapabilities({ platform: "linux", env: wayland, ozonePlatform: "x11" });
+  assert.equal(forced.botHud.session, "x11");
+  assert.equal(forced.botHud.edgePinned, true);
+});
+
 test("the HUD capability separates X11, Wayland and headless without promising an edge on Wayland", () => {
   const x11 = desktopCapabilities({ platform: "linux", env: { XDG_SESSION_TYPE: "x11" } });
   assert.deepEqual(x11.botHud, { available: true, session: "x11", edgePinned: true, capture: "direct" });

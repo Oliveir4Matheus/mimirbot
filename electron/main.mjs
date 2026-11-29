@@ -119,7 +119,8 @@ import { createCompanyBackups } from "./company-backups.mjs";
 import { createCompanyBackupSchedule } from "./company-backup-schedule.mjs";
 import { installServerSessions, reportOwnListeners } from "./server-session.mjs";
 
-const { desktopCapabilities, hudSession, localComputerReady, nativeDesktopActions } = capabilitiesModule;
+const { desktopCapabilities, forceX11ForHud, hudSession, localComputerReady, nativeDesktopActions } = capabilitiesModule;
+if (forceX11ForHud(process.platform, process.env)) app.commandLine.appendSwitch("ozone-platform", "x11");
 const nativeActions = nativeDesktopActions(process.platform);
 const require = createRequire(import.meta.url);
 const { createDisplayMediaGuard, invokeDisplayMediaCallback, selectCaptureSource } = require(
@@ -3053,6 +3054,7 @@ ipcMain.handle("desktop:capabilities", async (event) =>
     env: process.env,
     packaged: app.isPackaged,
     localConnection: await cuaReady,
+    ozonePlatform: app.commandLine.getSwitchValue("ozone-platform"),
   }),
 );
 
@@ -3136,7 +3138,7 @@ ipcMain.handle("approvals:set-trusted-mode", localOnly("approvals:set-trusted-mo
 async function broadcastDesktopCapabilities() {
   const localConnection = await cuaReady;
   const build = (remote) =>
-    desktopCapabilities({ remote, platform: process.platform, env: process.env, packaged: app.isPackaged, localConnection });
+    desktopCapabilities({ remote, platform: process.platform, env: process.env, packaged: app.isPackaged, localConnection, ozonePlatform: app.commandLine.getSwitchValue("ozone-platform") });
   const local = build(false);
   let redacted = null;
   for (const window of BrowserWindow.getAllWindows()) {
@@ -3263,6 +3265,7 @@ app.whenReady().then(async () => {
           platform: process.platform,
           env: process.env,
           packaged: app.isPackaged,
+          ozonePlatform: app.commandLine.getSwitchValue("ozone-platform"),
         });
         const captureHost =
           process.platform === "darwin" ? "darwin" : capabilities.host.session;

@@ -46,6 +46,23 @@ function hudSession(platform, env, ozonePlatform = "") {
   return "headless";
 }
 
+/**
+ * Wayland compositors may ignore a top-level window's position, so the HUD
+ * cannot pin itself to the screen edge there. When XWayland is available, run
+ * the app as an X11 client so setBounds applies; an explicit Wayland backend is
+ * left alone.
+ */
+function forceX11ForHud(platform, env, argv = process.argv) {
+  if (platform !== "linux") return false;
+  if (String(env.XDG_SESSION_TYPE ?? "").toLowerCase() !== "wayland") return false;
+  if (!env.DISPLAY) return false;
+  if (String(env.ELECTRON_OZONE_PLATFORM_HINT ?? "").toLowerCase() === "wayland") return false;
+  return !argv.some((arg) => {
+    const value = String(arg);
+    return value.startsWith("--ozone-platform=") || value === "--ozone-platform-hint=wayland";
+  });
+}
+
 function linuxLocalControlSupport(platform, env) {
   if (platform !== "linux") {
     return Object.freeze({
@@ -249,6 +266,7 @@ function connectionEnabled(platform, connection) {
 module.exports = {
   connectionEnabled,
   desktopCapabilities,
+  forceX11ForHud,
   hudSession,
   linuxLocalControlSupport,
   linuxSession,
