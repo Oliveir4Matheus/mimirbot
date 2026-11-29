@@ -1316,6 +1316,7 @@ function rendererOrigin() {
 
 let botHud = null;
 let botHudIpc = null;
+let botHudFromMinimize = false;
 let botHudShortcut = null;
 let botHudCaptureAccelerator = null;
 let botHudPrefsStore = null;
@@ -1382,6 +1383,7 @@ function minimizeAndShowBotHud() {
   try {
     const hud = ensureBotHud();
     if (!hud) return false;
+    botHudFromMinimize = true;
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.minimize();
     hud.show({ focus: true });
     refreshApplicationMenu();
@@ -1469,6 +1471,7 @@ function toggleBotHud(visible) {
     const hud = ensureBotHud();
     if (!hud) return false;
     const next = hud.toggle(typeof visible === "boolean" ? visible : undefined);
+    if (!next) botHudFromMinimize = false;
     refreshApplicationMenu();
     return next;
   } catch (error) {
@@ -1501,6 +1504,15 @@ function installBotHudBridgeIpc() {
   ipcMain.handle("hud:displays", localOnly("hud:displays", (event) => (senderIsLocal(event) ? hudDisplays() : [])));
   ipcMain.on("hud:visible", (event) => {
     event.returnValue = senderIsLocal(event) ? botHud?.isVisible() === true : false;
+  });
+}
+
+/** The HUD shown from the rail button belongs to the minimized app: focusing it again hides the HUD. */
+function installBotHudFollow() {
+  app.on("browser-window-focus", (_event, win) => {
+    if (!botHudFromMinimize || win !== mainWindow) return;
+    botHudFromMinimize = false;
+    if (botHud?.isVisible()) botHud.hide();
   });
 }
 
@@ -3446,6 +3458,7 @@ app.whenReady().then(async () => {
   startUpdater();
   refreshApplicationMenu();
   installBotHudShortcuts();
+  installBotHudFollow();
   if (botHudPrefs().get().startWithApp && botHudAvailable()) {
     try {
       ensureBotHud()?.show({ focus: false });
