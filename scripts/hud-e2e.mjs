@@ -56,9 +56,12 @@ function snapshot() {
       { id: "n3", at: NOW - 20_000, read: false, kind: "done", botId: "scout", botName: "Scout", threadId: "t-scout", title: "Scout finished", body: "Done." },
     ],
     threads: {
-      "t-atlas": { threadId: "t-atlas", botId: "atlas", title: "Quarterly report", modelSelection: { instanceId: "claude", model: "sonnet" }, busy: true },
-      "t-atlas-2": { threadId: "t-atlas-2", botId: "atlas", title: "Sources", modelSelection: { instanceId: "claude", model: "sonnet" } },
-      "t-scout": { threadId: "t-scout", botId: "scout", title: "Scouting", modelSelection: { instanceId: "claude", model: "haiku" } },
+      "t-atlas": { threadId: "t-atlas", botId: "atlas", title: "Quarterly report", modelSelection: { instanceId: "claude", model: "sonnet" }, busy: true, createdAt: NOW },
+      "t-atlas-2": { threadId: "t-atlas-2", botId: "atlas", title: "Sources", modelSelection: { instanceId: "claude", model: "sonnet" }, createdAt: NOW - 1_000 },
+      "t-scout": { threadId: "t-scout", botId: "scout", title: "Scouting", modelSelection: { instanceId: "claude", model: "haiku" }, createdAt: NOW },
+      ...Object.fromEntries(Array.from({ length: 19 }, (_, index) => [`t-old-${index}`, {
+        threadId: `t-old-${index}`, botId: "atlas", title: `Older chat ${index + 1}`, modelSelection: { instanceId: "claude", model: "sonnet" }, createdAt: NOW - 100_000 - index * 1_000,
+      }])),
     },
     instances: [{ instanceId: "claude", driverKind: "claude", displayName: "Claude", snapshot: { state: "available" }, models: { default: "sonnet", options: [{ id: "sonnet", label: "Sonnet" }, { id: "haiku", label: "Haiku" }] } }],
   };
@@ -190,7 +193,7 @@ async function main() {
   checks.push("dock running + only its notifications");
 
   const beforeNewChat = intents.filter((intent) => intent.type === "new-thread").length;
-  await click("New chat");
+  await click("New conversation");
   assert.equal(intents.filter((intent) => intent.type === "new-thread").length, beforeNewChat + 1);
   assert.deepEqual(intents.filter((intent) => intent.type === "new-thread").at(-1), { type: "new-thread", botId: "atlas" });
   checks.push("new chat intent");
@@ -200,6 +203,14 @@ async function main() {
   assert.match(recent, /Quarterly report/);
   assert.match(recent, /Sources/);
   checks.push("dock shows recent conversations");
+
+  const pager = await js(`document.querySelector('[data-hud-recent] [data-conversations-pages]')?.textContent ?? ""`);
+  assert.match(pager, /Page 1 of 3/);
+  const firstPage = await js(`[...document.querySelectorAll('[data-hud-recent] [role=listitem]')].length`);
+  assert.equal(firstPage, 10);
+  await js(`document.querySelector('[data-hud-recent] [data-conversations-next]').click()`);
+  await waitFor(`document.querySelector('[data-hud-recent] [data-conversations-pages]').textContent.includes("Page 2 of 3")`);
+  checks.push("conversation pagination");
 
   await click("Notifications (3)");
   await waitFor(`document.body.innerText.includes("Mark all read")`);
