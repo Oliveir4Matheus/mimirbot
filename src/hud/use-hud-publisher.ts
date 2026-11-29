@@ -18,6 +18,18 @@ import { hudThreadPresence } from "./presence";
 
 const VISIBLE_PUBLISH_MS = 80;
 
+/** The bridge answers every `prefs()` with a fresh object; state only moves when the values do. */
+function samePrefs(left: HudPrefs, right: HudPrefs): boolean {
+  const ids = (value: HudPrefs["botIds"]) => (Array.isArray(value) ? value.join("\u0000") : (value ?? ""));
+  return left.monitor === right.monitor
+    && left.startWithApp === right.startWithApp
+    && left.autoHide === right.autoHide
+    && left.shortcut === right.shortcut
+    && left.botLimit === right.botLimit
+    && left.muted === right.muted
+    && ids(left.botIds) === ids(right.botIds);
+}
+
 function toolText(value: string | undefined): string | undefined {
   if (!value) return undefined;
   return value.length > HUD_TOOL_TEXT_MAX ? `${value.slice(0, HUD_TOOL_TEXT_MAX)}\u2026` : value;
@@ -106,6 +118,9 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   const visibleRef = useRef(visible);
   const authorityRef = useRef(authority);
   const showThreadsRef = useRef(showThreads);
+  const prefsRef = useRef(prefs);
+  const platformRef = useRef(platform);
+  const captureRef = useRef(capture);
   const watchedRef = useRef<{ botId: string; threadId: string } | null>(null);
   const rawTailRef = useRef<{ botId: string; threadId: string; title: string; messages: Message[]; hasMore: boolean } | null>(null);
   const presenceSigRef = useRef("");
@@ -120,8 +135,13 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   visibleRef.current = visible;
   authorityRef.current = authority;
   showThreadsRef.current = showThreads;
+  prefsRef.current = prefs;
+  platformRef.current = platform;
+  captureRef.current = capture;
   liveRef.current = live;
 
+  // Stable on purpose: the mount effect calls it and depends on it, so a new identity per prefs
+  // update would ask the bridge for its prefs again, forever.
   const publish = useCallback(() => {
     if (!bridge) return;
     seqRef.current += 1;
@@ -133,16 +153,16 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       locale: activeLocale(),
       skin: readSkin(),
       advanced: readAdvancedMode(),
-      prefs,
-      platform,
-      capture,
+      prefs: prefsRef.current,
+      platform: platformRef.current,
+      capture: captureRef.current,
     });
     try {
       bridge.publish(hudSnapshotWithinBudget(snapshot));
     } catch {
       // The HUD is a projection: an IPC failure never breaks the app.
     }
-  }, [bridge, prefs, platform, capture]);
+  }, [bridge]);
 
   useEffect(() => {
     if (!bridge || !visible) return;
@@ -173,9 +193,9 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   useEffect(() => {
     if (!bridge) return;
     void bridge.prefs().then((result) => {
-      if (result?.prefs) setPrefs(result.prefs);
+      if (result?.prefs) setPrefs((current) => (samePrefs(current, result.prefs) ? current : result.prefs));
     }).catch(() => {});
-    const offPrefs = bridge.onPrefs?.((next) => setPrefs(next)) ?? (() => {});
+    const offPrefs = bridge.onPrefs?.((next) => setPrefs((current) => (samePrefs(current, next) ? current : next))) ?? (() => {});
     publish();
     const offVisibility = bridge.onVisibility((next) => {
       setVisible(next);

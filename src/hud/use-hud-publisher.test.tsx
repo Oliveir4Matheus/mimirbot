@@ -96,6 +96,19 @@ async function render(stateValue: AppState, dispatch: (action: Action) => void) 
 }
 
 describe("useHudPublisher", () => {
+  it("asks the host for prefs once even though the bridge answers with a fresh object", async () => {
+    const hud = (globalThis.window as unknown as { ogb: { hud: { prefs: () => Promise<unknown> } } }).ogb.hud;
+    let calls = 0;
+    hud.prefs = async () => {
+      calls += 1;
+      return { prefs: { ...prefs }, displays: [], shortcut: null };
+    };
+    await render(state(), vi.fn());
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 250)); });
+    expect(calls).toBeLessThanOrEqual(2);
+    expect(publish.mock.calls.length).toBeLessThanOrEqual(3);
+  });
+
   it("publishes the selected projection with the host prefs and capabilities", async () => {
     await render(state(), vi.fn());
     const snapshots = publish.mock.calls.map(([value]) => value as HudSnapshot);
