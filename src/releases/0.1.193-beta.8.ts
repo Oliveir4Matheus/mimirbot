@@ -1,0 +1,102 @@
+import type { Release } from "@/lib/release-notes";
+
+const release: Release = {
+  version: "0.1.193-beta.8",
+  date: "2026-11-28",
+  notes: {
+    en: {
+      lead: "A lateral HUD keeps the bots you follow at the edge of the screen: see who is working, read what landed, answer and switch models without changing windows.",
+      features: [
+        {
+          title: "Publish an app without an account",
+          body: "A page a bot builds can now be published on this computer with no MimirBot account. The link is served from a private loopback address and opens in Published apps; the card still has Share, Copy link and Unpublish. With a Cloud account, the shareable Cloud link remains.",
+        },
+        {
+          title: "Start a chat from the HUD",
+          body: "The bot dock now has a New chat button. It asks the app for a fresh thread and opens it in the compact conversation, so a new chat starts from the edge without switching windows.",
+        },
+        {
+          title: "Pick an existing conversation",
+          body: "The bot dock now has a Conversations button that lists the threads that already exist for that bot. Choosing one opens it in the compact conversation; New chat remains the only action that creates a thread.",
+        },
+        {
+          title: "A calmer notification list",
+          body: "The bell and the bot dock show at most ten notification rows and scroll for the rest, keeping the oldest-to-newest order.",
+        },
+        {
+          title: "Bots at the screen edge",
+          body: "A narrow rail with each bot's shape, model badge and status. Hover shows only that bot's latest notifications; click opens its panel, and the bell shows everything. The HUD stays on top, lets clicks pass outside its surfaces, and hides for fullscreen, lock or screen sharing.",
+        },
+        {
+          title: "Reply without leaving the screen",
+          body: "The compact conversation opens at 60% of the work area with the app's own message actions, attachments and model picker. Drafts and attachments are shared with the main window, and \"Open in app\" lands on the exact bot and thread.",
+        },
+        {
+          title: "Settings → HUD",
+          body: "The rail button now minimizes the app and shows the HUD. Monitor, bots in the rail, limit, start with the app, auto-hide, shortcut and a HUD-only mute live in Settings → HUD, saved in bot-hud.json and applied without a restart.",
+        },
+        {
+          title: "Share what is on screen",
+          body: "Capture an area or the whole display and attach it to the conversation. The HUD and the main window stay out of the frame, and nothing is sent until you press Enter.",
+        },
+      ],
+      fixes: [
+        "The bot dock now opens with running work, up to 10 recent conversations and only unread notifications; the bell also shows only unread.",
+        "On Wayland, the area capture selection opens full screen so dragging a region works.",
+        "The main window now renders natively on Wayland again; the app no longer starts itself as an X11 client. The HUD remains available, but its edge pin on Wayland is best effort.",
+        "Published apps and Skill Burgers are back in the Mimir rail, beside Apps.",
+        "The page card's Share button is now Publicar in Portuguese.",
+        "The HUD uses the same notification emitter as the app: a notification appears in the HUD when it is visible and as a system banner when it is not, never both.",
+        "On Wayland sessions with XWayland, the app starts as an X11 client so the Bot HUD docks to the right edge; pure Wayland keeps the floating fallback.",
+      ],
+    },
+    "pt-br": {
+      lead: "Um HUD lateral mantém os bots que você acompanha na borda da tela: veja quem está trabalhando, leia o que chegou, responda e troque de modelo sem mudar de janela.",
+      features: [
+        {
+          title: "Publique um app sem conta",
+          body: "Uma página criada por um bot agora pode ser publicada neste computador sem conta MimirBot. O link sai de um endereço loopback privado e abre em Apps publicados; o card continua com Compartilhar, Copiar link e Despublicar. Com conta Cloud, o link compartilhável da Cloud continua.",
+        },
+        {
+          title: "Comece um chat pelo HUD",
+          body: "O painel do bot agora tem um botão Novo chat. Ele pede uma thread nova ao app e abre a conversa compacta, para começar sem trocar de janela.",
+        },
+        {
+          title: "Escolha uma conversa existente",
+          body: "O painel do bot agora tem um botão Conversas que lista as threads que já existem para aquele bot. Escolher uma abre na conversa compacta; Novo chat continua sendo a única ação que cria thread.",
+        },
+        {
+          title: "Lista de notificações mais calma",
+          body: "O sino e o painel do bot mostram no máximo dez linhas de notificação e rolam para o restante, mantendo a ordem da mais antiga para a mais recente.",
+        },
+        {
+          title: "Bots na borda da tela",
+          body: "Uma faixa estreita com o shape, o selo do modelo e o status de cada bot. O hover mostra só as últimas notificações daquele bot; o clique abre o painel dele, e o sino mostra tudo. O HUD fica sempre no topo, deixa os cliques passarem fora das superfícies e se esconde em fullscreen, bloqueio ou compartilhamento de tela.",
+        },
+        {
+          title: "Responda sem sair da tela",
+          body: "A conversa compacta abre com 60% da área útil e usa as mesmas ações de mensagem, anexos e seletor de modelo do app. Rascunhos e anexos são compartilhados com a janela principal, e “Abrir no app” cai no bot e na conversa exatos.",
+        },
+        {
+          title: "Ajustes → HUD",
+          body: "O botão da rail agora minimiza o app e mostra o HUD. Monitor, bots na rail, limite, iniciar com o app, auto-ocultar, atalho e um mudo só do HUD ficam em Ajustes → HUD, salvos em bot-hud.json e aplicados sem reiniciar.",
+        },
+        {
+          title: "Compartilhe o que está na tela",
+          body: "Capture uma área ou a tela inteira e anexe à conversa. O HUD e a janela principal ficam fora do frame, e nada é enviado até você pressionar Enter.",
+        },
+      ],
+      fixes: [
+        "O dock do bot agora abre com em execução, até 10 conversas recentes e somente notificações não vistas; o sino também mostra só não vistas.",
+        "No Wayland, a seleção de área da captura abre em tela cheia para o arrasto funcionar.",
+        "A janela principal volta a renderizar nativamente no Wayland; o app não inicia mais como cliente X11. O HUD continua disponível, mas o encaixe na borda no Wayland é best-effort.",
+        "Apps publicados e Skill Burgers voltaram para a rail do Mimir, ao lado de Apps.",
+        "O botão Compartilhar do card da página agora é Publicar.",
+        "O HUD usa o mesmo emissor de notificações do app: a notificação aparece no HUD quando ele está visível e como banner do sistema quando não está, nunca nas duas.",
+        "Em sessões Wayland com XWayland, o app inicia como cliente X11 para o HUD encostar na borda direita; Wayland puro mantém o painel flutuante.",
+      ],
+    },
+  },
+};
+
+export default release;
