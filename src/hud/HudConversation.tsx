@@ -18,6 +18,7 @@ import {
   handoffAttachmentImagePreview,
   clipboardImageFiles,
   clipboardHasImages,
+  splitTranscriptAttachments,
   type Attachment,
   type ImageAttachment,
 } from "@/lib/composer-attachments";
@@ -356,9 +357,17 @@ function HudMessageRow({
     );
   }
   const user = message.role === "user";
-  const text = message.text ?? "";
-  const images = (message.attachments ?? []).filter((attachment) => attachment.kind === "image").map((attachment) => attachment.path);
-  const files = (message.attachments ?? []).filter((attachment) => attachment.kind === "file").map((attachment) => ({ path: attachment.path, name: attachment.name }));
+  const rawText = message.text ?? "";
+  const parsed = user ? splitTranscriptAttachments(rawText) : null;
+  const text = parsed?.display ?? rawText;
+  const images = [
+    ...(parsed?.images ?? []),
+    ...(message.attachments ?? []).filter((attachment) => attachment.kind === "image").map((attachment) => attachment.path),
+  ];
+  const files = [
+    ...(parsed?.files ?? []),
+    ...(message.attachments ?? []).filter((attachment) => attachment.kind === "file").map((attachment) => ({ path: attachment.path, name: attachment.name })),
+  ];
   return (
     <TranscriptRow
       side={user ? "user" : "bot"}

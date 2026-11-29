@@ -68,6 +68,27 @@ describe("HudConversation", () => {
     expect(onIntent).toHaveBeenCalledWith(expect.objectContaining({ type: "reply", botId: "atlas", threadId: "t-atlas", text: "Keep it short." }));
   });
 
+  it("renders an attached image in the message instead of the raw tag", async () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const withImage: HudThreadTail = {
+      ...tail,
+      messages: [...tail.messages, {
+        id: "m4", role: "user", kind: "text", at: now,
+        text: 'voce ve ?\n\n<attached-image path="/home/u/.mimirbot/attachments/abc.png" name="screenshot-Tela-cheia.png" />',
+      }],
+    };
+    await act(async () => {
+      root!.render(<HudConversation bot={snapshot.bots[0]!} threadId="t-atlas" snapshot={snapshot} tail={withImage} capture={null} onCaptureUsed={() => {}} onClose={() => {}} onOpenApp={() => {}} onIntent={() => {}} onCapture={() => {}} onNotice={() => {}} />);
+    });
+    expect(host.textContent).toContain("voce ve ?");
+    expect(host.textContent).not.toContain("<attached-image");
+    const row = [...host.querySelectorAll('[data-transcript-row][data-transcript-surface="hud"]')].at(-1)!;
+    expect(row.querySelector('section[aria-label]'), "the app's attachment gallery renders the image").not.toBeNull();
+    expect(row.innerHTML).toContain("screenshot-Tela-cheia.png");
+  });
+
   it("attaches a screenshot preview before anything is sent", async () => {
     const host = document.createElement("div");
     document.body.append(host);
