@@ -119,8 +119,7 @@ import { createCompanyBackups } from "./company-backups.mjs";
 import { createCompanyBackupSchedule } from "./company-backup-schedule.mjs";
 import { installServerSessions, reportOwnListeners } from "./server-session.mjs";
 
-const { desktopCapabilities, forceX11ForHud, hudSession, localComputerReady, nativeDesktopActions } = capabilitiesModule;
-if (forceX11ForHud(process.platform, process.env)) app.commandLine.appendSwitch("ozone-platform", "x11");
+const { desktopCapabilities, hudSession, localComputerReady, nativeDesktopActions } = capabilitiesModule;
 const nativeActions = nativeDesktopActions(process.platform);
 const require = createRequire(import.meta.url);
 const { createDisplayMediaGuard, invokeDisplayMediaCallback, selectCaptureSource } = require(
