@@ -1,4 +1,5 @@
 import type { NotificationLogEntry, NotifyKind } from "./notification";
+import type { StepQuiet } from "./turn-progress";
 import type { BotActivity, ModelSelection } from "./wire";
 
 /**
@@ -14,6 +15,8 @@ export const HUD_MAX_BOT_LIMIT = 12;
 export const HUD_SNAPSHOT_MAX_BYTES = 512 * 1024;
 export const HUD_NOTIFICATION_LIMIT = 120;
 export const HUD_CONVERSATION_MESSAGES = 20;
+/** Tool input and output are shown in the HUD's card; past this the projection keeps a prefix. */
+export const HUD_TOOL_TEXT_MAX = 4_000;
 export const HUD_DEFAULT_ACCELERATOR = "CommandOrControl+Alt+M";
 export const HUD_CAPTURE_ACCELERATOR = "CommandOrControl+Alt+H";
 export const HUD_MIN_CAPTURE_PX = 24;
@@ -165,6 +168,8 @@ export interface HudSnapshot {
   at: number;
   locale: string;
   skin: string;
+  /** The app's simple/advanced choice, so the HUD's cards use the same words. */
+  advanced?: boolean;
   visible: boolean;
   /** Whether the person may change shared settings; the picker hides "apply to bot" otherwise. */
   authority: boolean | null;
@@ -191,17 +196,55 @@ export interface HudMessageAttachment {
   mime?: string;
 }
 
+export interface HudTool {
+  name: string;
+  ok?: boolean;
+  /** The engine's own words for the call, when it gave any. */
+  spoken?: string;
+  summary?: string;
+  input?: string;
+  output?: string;
+  /** The call is the one that would sign an engine in. */
+  setup?: boolean;
+}
+
 export interface HudMessage {
   id: string;
   role: "bot" | "user";
   kind: string;
   text?: string;
   at: number;
-  tool?: { name: string; ok?: boolean; summary?: string };
+  tool?: HudTool;
   from?: HudMessageAuthor;
   attachments?: HudMessageAttachment[];
   png?: string;
   mime?: string;
+}
+
+export interface HudNowStep {
+  id: string;
+  label: string;
+  state: "done" | "failed" | "now";
+  hover?: string;
+}
+
+/**
+ * The working line the app's chat draws under the transcript, already
+ * localized: the same avatar, phrases, timer and Now card, projected for the
+ * HUD. Absent when the turn has nothing to say.
+ */
+export interface HudPresence {
+  visible: boolean;
+  /** The mascot is working a call, not only thinking. */
+  working?: boolean;
+  phrases?: string[];
+  phase?: string;
+  since?: number;
+  size?: string;
+  hover?: string;
+  quiet?: StepQuiet;
+  steps?: HudNowStep[];
+  tail?: string[];
 }
 
 export interface HudThreadTail {
@@ -211,6 +254,7 @@ export interface HudThreadTail {
   messages: HudMessage[];
   hasMore: boolean;
   at: number;
+  presence?: HudPresence;
 }
 
 export interface HudReplyAttachment {

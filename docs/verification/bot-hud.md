@@ -44,10 +44,14 @@ still applies.
 - the bell lists every bot oldest first;
 - opening a notification sends the exact `{ botId, threadId }` navigation
   intent;
-- the compact conversation renders, the composer sends one `reply` intent, and
-  the model picker is disabled while that thread is running (the 409 case);
+- the compact conversation renders the app's own transcript row: the user text,
+  the bot text, the tool activity card with its input and output, and the
+  working line with the mascot, timer and phrase;
+- the composer sends one `reply` intent, and the model picker is disabled while
+  that thread is running (the 409 case);
 - the intents came through `electron/preload-hud.cjs` and
-  `electron/bot-hud-ipc.mjs`, not a mock bridge.
+  `electron/bot-hud-ipc.mjs`, not a mock bridge;
+- `tmp/hud-chat-e2e.png` is the screenshot of that compact conversation.
 
 ## KDE Wayland edge pinning
 

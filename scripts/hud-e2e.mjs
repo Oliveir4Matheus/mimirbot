@@ -9,7 +9,7 @@
  */
 import { strict as assert } from "node:assert";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -35,7 +35,7 @@ app.commandLine.appendSwitch("disable-gpu");
 
 function snapshot() {
   return {
-    v: 1, seq: 1, at: NOW, locale: "en", skin: "midnight", visible: true, authority: true,
+    v: 1, seq: 1, at: NOW, locale: "en", skin: "midnight", advanced: false, visible: true, authority: true,
     prefs: { monitor: "primary", startWithApp: false, autoHide: "off", shortcut: "CommandOrControl+Alt+M", botLimit: 6, botIds: null, muted: false },
     platform: { session: "x11", edgePinned: true },
     capture: { available: true },
@@ -103,7 +103,15 @@ async function main() {
         if (payload.type === "watch-thread") {
           hud.sendThread({
             threadId: payload.threadId, botId: payload.botId, title: "Quarterly report", hasMore: false, at: Date.now(),
-            messages: [{ id: "m1", role: "user", kind: "text", text: "Summarize the quarter.", at: NOW - 10_000 }, { id: "m2", role: "bot", kind: "text", text: "The outline is ready.", at: NOW - 9_000 }],
+            messages: [
+              { id: "m1", role: "user", kind: "text", text: "Summarize the quarter.", at: NOW - 10_000 },
+              { id: "m2", role: "bot", kind: "activity", at: NOW - 9_500, tool: { name: "execute", ok: true, summary: "pnpm test", input: '{"command":"pnpm test"}', output: "42 passed in 3.1s" } },
+              { id: "m3", role: "bot", kind: "text", text: "The outline is ready.", at: NOW - 9_000 },
+            ],
+            presence: {
+              visible: true, working: true, phrases: ["Reading the sources", "Looking it over"], phase: "chat.activity.readFile",
+              since: NOW - 42_000, steps: [{ id: "s1", label: "Read sources.md", state: "done" }],
+            },
           });
         }
       }
@@ -130,11 +138,18 @@ async function main() {
     capture: async (mode) => ({ dataUrl: "data:image/png;base64,AAAA", width: 10, height: 10, displayName: "Screen", mode }),
   });
   const win = hud.ensure();
+  // A hidden window never grows to the conversation surface (setSurfaces only resizes a visible one), so give the
+  // renderer a window big enough to lay the panel out.
+  win.setBounds({ x: 0, y: 0, width: 520, height: 760 });
   hud.publish(snapshot());
   win.webContents.on("console-message", (_event, level, message) => { if (level >= 2) consoleErrors.push(message); });
-  const loaded = new Promise((resolve) => win.webContents.once("did-finish-load", resolve));
+  const loaded = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("the HUD window did not finish loading")), 20_000);
+    win.webContents.once("did-finish-load", () => { clearTimeout(timer); resolve(); });
+  });
   await loaded;
   assert.equal(win.isVisible(), false, "the E2E window must stay hidden");
+  console.error("[hud-e2e] window loaded");
 
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const waitFor = async (code, timeout = 8_000) => {
@@ -204,9 +219,22 @@ async function main() {
   await waitFor(`document.body.innerText.includes("Open conversation")`);
   await click("Open conversation");
   await waitFor(`Boolean(document.querySelector('textarea'))`);
+  console.error("[hud-e2e] conversation open");
   const compact = await text();
   assert.match(compact, /Quarterly report/);
   assert.match(compact, /Summarize the quarter\./);
+  assert.match(compact, /The outline is ready\./);
+  assert.equal(await js(`Boolean(document.querySelector('[data-transcript-row][data-transcript-surface="hud"]'))`), true);
+  assert.equal(await js(`Boolean(document.querySelector('[data-transcript-text="bot"]'))`), true);
+  const toolCard = await js(`document.querySelector('[data-testid="tool-activity"]')?.textContent ?? ""`);
+  assert.match(toolCard, /Run a command/);
+  assert.match(toolCard, /pnpm test/);
+  assert.match(await js(`document.querySelector('[data-testid="tool-activity"]')?.textContent ?? ""`), /42 passed/);
+  assert.equal(await js(`Boolean(document.querySelector('[data-hud-presence] .turn-presence'))`), true);
+  const presenceLine = await js(`document.querySelector('[data-turn-status]')?.textContent ?? ""`);
+  assert.match(presenceLine, /Working/);
+  assert.match(presenceLine, /Reading the sources/);
+  checks.push("compact conversation draws the app's row, tool card and working line");
   assert.equal(await js(`Boolean(document.querySelector('[data-tour="model"]')?.disabled)`), true);
   const beforeReply = intents.filter((intent) => intent.type === "reply").length;
   await js(`(() => {
@@ -226,6 +254,18 @@ async function main() {
   assert.equal(reply.threadId, "t-atlas-2");
   assert.match(reply.text, /Keep the outline short/);
   checks.push("conversation render, composer send and busy-model block");
+
+  console.error("[hud-e2e] conversation checked");
+  mkdirSync(join(ROOT, "tmp"), { recursive: true });
+  // A hidden window keeps its last painted frame; show it off-screen for one paint so the shot is the live panel.
+  win.setPosition(-4000, -4000);
+  win.showInactive();
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  const screenshot = await win.webContents.capturePage();
+  win.hide();
+  writeFileSync(join(ROOT, "tmp", "hud-chat-e2e.png"), screenshot.toPNG());
+  assert.ok(screenshot.getSize().width > 0 && screenshot.getSize().height > 0);
+  checks.push("screenshot of the compact conversation");
 
   const blocked = consoleErrors.filter((message) => /Content Security Policy|Refused to|unsafe-eval/i.test(message));
   assert.deepEqual(blocked, []);

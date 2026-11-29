@@ -121,6 +121,7 @@ export function buildHudSnapshot({
   authority,
   locale,
   skin,
+  advanced,
   prefs = HUD_PREFS,
   platform = { session: "x11", edgePinned: true },
   capture = { available: true },
@@ -131,6 +132,7 @@ export function buildHudSnapshot({
   authority: boolean | null;
   locale: string;
   skin: string;
+  advanced?: boolean;
   prefs?: HudPrefs;
   platform?: HudPlatform;
   capture?: HudCaptureAvailability;
@@ -162,6 +164,7 @@ export function buildHudSnapshot({
     at: Date.now(),
     locale,
     skin,
+    ...(advanced !== undefined ? { advanced } : {}),
     visible,
     authority,
     prefs,

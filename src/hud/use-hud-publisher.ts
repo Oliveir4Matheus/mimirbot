@@ -10,10 +10,18 @@ import { activeLocale, t } from "@/lib/i18n";
 import { readSkin } from "@/lib/skins";
 import { imageAttachmentFromFile, composeMessage, type Attachment } from "@/lib/composer-attachments";
 import type { HudCaptureAvailability, HudMessage, HudPlatform, HudPrefs, HudReplyAttachment, HudSnapshot, HudThreadTail } from "../../shared/bot-hud";
-import { HUD_CONVERSATION_MESSAGES, HUD_PREFS, hudSnapshotWithinBudget, isHudIntent } from "../../shared/bot-hud";
+import { HUD_CONVERSATION_MESSAGES, HUD_PREFS, HUD_TOOL_TEXT_MAX, hudSnapshotWithinBudget, isHudIntent } from "../../shared/bot-hud";
+import { readAdvancedMode } from "@/lib/interface-mode";
+import { useTurnLive } from "@/state/turn-status";
 import { buildHudSnapshot } from "./snapshot";
+import { hudThreadPresence } from "./presence";
 
 const VISIBLE_PUBLISH_MS = 80;
+
+function toolText(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  return value.length > HUD_TOOL_TEXT_MAX ? `${value.slice(0, HUD_TOOL_TEXT_MAX)}\u2026` : value;
+}
 
 function toHudMessage(message: Message): HudMessage {
   const attachments = (message.attachments ?? [])
@@ -35,7 +43,11 @@ function toHudMessage(message: Message): HudMessage {
       tool: {
         name: message.tool.name,
         ...(message.tool.ok !== undefined ? { ok: message.tool.ok } : {}),
+        ...(message.tool.spoken ? { spoken: toolText(message.tool.spoken) } : {}),
         ...(message.tool.summary ? { summary: message.tool.summary.slice(0, 400) } : {}),
+        ...(message.tool.input ? { input: toolText(message.tool.input) } : {}),
+        ...(message.tool.output ? { output: toolText(message.tool.output) } : {}),
+        ...(message.tool.setup ? { setup: true } : {}),
       },
     } : {}),
     ...(message.from ? { from: { botId: message.from.botId, name: message.from.name, color: message.from.color } } : {}),
@@ -92,14 +104,20 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
   const authorityRef = useRef(authority);
   const showThreadsRef = useRef(showThreads);
   const watchedRef = useRef<{ botId: string; threadId: string } | null>(null);
+  const rawTailRef = useRef<{ botId: string; threadId: string; title: string; messages: Message[]; hasMore: boolean } | null>(null);
+  const presenceSigRef = useRef("");
+  const presenceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const threadSeqRef = useRef(0);
   const seqRef = useRef(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const live = useTurnLive(watched?.threadId ?? null);
+  const liveRef = useRef(live);
 
   stateRef.current = state;
   visibleRef.current = visible;
   authorityRef.current = authority;
   showThreadsRef.current = showThreads;
+  liveRef.current = live;
 
   const publish = useCallback(() => {
     if (!bridge) return;
@@ -111,6 +129,7 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       authority: authorityRef.current,
       locale: activeLocale(),
       skin: readSkin(),
+      advanced: readAdvancedMode(),
       prefs,
       platform,
       capture,
@@ -172,6 +191,23 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
     bridge.notice?.({ kind: "error", message: state.error });
   }, [bridge, state.error, visible]);
 
+  const tailFor = useCallback((raw: NonNullable<typeof rawTailRef.current>): HudThreadTail => {
+    const bot = stateRef.current.bots.find((candidate) => candidate.id === raw.botId);
+    const presence = bot
+      ? hudThreadPresence(bot, raw.threadId, raw.messages, liveRef.current, readAdvancedMode())
+      : { visible: false };
+    presenceSigRef.current = JSON.stringify(presence);
+    return {
+      threadId: raw.threadId,
+      botId: raw.botId,
+      title: raw.title,
+      messages: raw.messages.slice(-HUD_CONVERSATION_MESSAGES).map(toHudMessage),
+      hasMore: raw.hasMore,
+      at: Date.now(),
+      presence,
+    };
+  }, []);
+
   const loadTail = useCallback(async (botId: string, threadId: string) => {
     if (!bridge) return;
     const sequence = ++threadSeqRef.current;
@@ -180,19 +216,36 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       if (sequence !== threadSeqRef.current || watchedRef.current?.threadId !== threadId) return;
       const bot = stateRef.current.bots.find((candidate) => candidate.id === botId);
       const title = bot?.tasks?.find((task) => task.threadId === threadId)?.title ?? bot?.title ?? "";
-      const tail: HudThreadTail = {
-        threadId,
-        botId,
-        title,
-        messages: (page.messages ?? []).slice(-HUD_CONVERSATION_MESSAGES).map(toHudMessage),
-        hasMore: page.hasMore === true,
-        at: Date.now(),
-      };
-      bridge.sendThread(tail);
+      rawTailRef.current = { botId, threadId, title, messages: page.messages ?? [], hasMore: page.hasMore === true };
+      bridge.sendThread(tailFor(rawTailRef.current));
     } catch {
       bridge.notice?.({ kind: "error", message: t("hud.error.conversationLoad") });
     }
-  }, [bridge]);
+  }, [bridge, tailFor]);
+
+  useEffect(() => {
+    if (!bridge || !visible || !watched) return;
+    const raw = rawTailRef.current;
+    if (!raw || raw.threadId !== watched.threadId) return;
+    const bot = state.bots.find((candidate) => candidate.id === raw.botId);
+    if (!bot) return;
+    const presence = hudThreadPresence(bot, raw.threadId, raw.messages, live, readAdvancedMode());
+    const signature = JSON.stringify(presence);
+    if (signature === presenceSigRef.current) return;
+    if (presenceTimerRef.current) clearTimeout(presenceTimerRef.current);
+    presenceTimerRef.current = setTimeout(() => {
+      presenceTimerRef.current = null;
+      if (rawTailRef.current !== raw) return;
+      presenceSigRef.current = signature;
+      bridge.sendThread({ ...tailFor(raw), presence });
+    }, 120);
+    return () => {
+      if (presenceTimerRef.current) {
+        clearTimeout(presenceTimerRef.current);
+        presenceTimerRef.current = null;
+      }
+    };
+  }, [bridge, visible, watched, live, state, tailFor]);
 
   const tailSignal = useMemo(() => {
     if (!watched) return "";

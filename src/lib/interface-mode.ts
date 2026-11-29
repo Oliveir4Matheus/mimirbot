@@ -5,6 +5,8 @@ import { hasPriorRun } from "./prior-run";
 export const ADVANCED_MODE_KEY = "omb-advanced-mode";
 
 let sessionChoice: boolean | undefined;
+// The HUD window follows the app's mode without writing the shared preference back.
+let windowOverride: boolean | undefined;
 const listeners = new Set<() => void>();
 
 function storage(): Storage | undefined {
@@ -16,6 +18,7 @@ function storage(): Storage | undefined {
 }
 
 export function readAdvancedMode(): boolean {
+  if (windowOverride !== undefined) return windowOverride;
   if (sessionChoice !== undefined) return sessionChoice;
   try {
     const store = storage();
@@ -33,6 +36,13 @@ export function settleAdvancedModeDefault(): void {
     if (storage()?.getItem(ADVANCED_MODE_KEY) == null) setAdvancedMode(readAdvancedMode());
   } catch {
   }
+}
+
+/** In-memory only: a second window mirrors the app's mode and must not change the stored choice. */
+export function setAdvancedModeOverride(value: boolean | undefined): void {
+  if (windowOverride === value) return;
+  windowOverride = value;
+  notify();
 }
 
 function notify() {
