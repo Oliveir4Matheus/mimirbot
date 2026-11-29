@@ -250,13 +250,29 @@ export function createBotHudWindow({
     setOverlay(open) {
       if (!state.win || state.win.isDestroyed?.()) return;
       if (open !== true) {
+        if (session === "wayland") {
+          try {
+            state.win.once?.("leave-full-screen", () => applyBounds());
+            state.win.setFullScreen?.(false);
+          } catch (error) {
+            log(`bot hud overlay restore failed: ${error?.message ?? error}`);
+          }
+          setTimeout(() => applyBounds(), 300);
+          return;
+        }
         applyBounds();
         return;
       }
       const current = display();
       if (!current) return;
       try {
-        state.win.setBounds(current.bounds);
+        if (session === "wayland") {
+          state.win.show?.();
+          state.win.focus?.();
+          state.win.setFullScreen?.(true);
+        } else {
+          state.win.setBounds(current.bounds);
+        }
       } catch (error) {
         log(`bot hud overlay bounds failed: ${error?.message ?? error}`);
       }

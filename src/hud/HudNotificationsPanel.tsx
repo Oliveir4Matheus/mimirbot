@@ -30,7 +30,7 @@ export function HudNotificationsPanel({
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const active = localFilter === HUD_ALL_BOTS || bots.some((bot) => bot.id === localFilter) ? localFilter : HUD_ALL_BOTS;
-  const entries = hudNotificationOrder(filterNotifications(snapshot.notifications, active));
+  const entries = hudNotificationOrder(filterNotifications(snapshot.notifications, active)).filter((entry) => !entry.read);
   const unread = snapshot.notifications.filter((entry) => !entry.read).map((entry) => entry.id);
 
   return (
@@ -82,7 +82,7 @@ export function HudNotificationsPanel({
         snapshot={snapshot}
         onOpen={onOpenDetail}
         showBot
-        empty={snapshot.notifications.length === 0 ? t("notifications.empty") : t("notifications.emptyForBot")}
+        empty={snapshot.notifications.length === 0 ? t("notifications.empty") : t("hud.notifications.emptyUnread")}
       />
     </section>
   );
