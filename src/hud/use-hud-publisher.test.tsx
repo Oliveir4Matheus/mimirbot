@@ -109,6 +109,14 @@ describe("useHudPublisher", () => {
     expect(publish.mock.calls.length).toBeLessThanOrEqual(3);
   });
 
+  it("republishes once when the skin changes, without polling", async () => {
+    await render(state(), vi.fn());
+    publish.mockClear();
+    act(() => { document.documentElement.dataset.skin = "halloween"; });
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
   it("publishes the selected projection with the host prefs and capabilities", async () => {
     await render(state(), vi.fn());
     const snapshots = publish.mock.calls.map(([value]) => value as HudSnapshot);

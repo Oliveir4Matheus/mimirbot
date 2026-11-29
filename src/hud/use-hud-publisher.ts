@@ -202,10 +202,13 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
       if (next) publish();
     });
     const offRequest = bridge.onRequestState?.(() => publish());
+    const skin = new MutationObserver(() => publish());
+    skin.observe(document.documentElement, { attributes: true, attributeFilter: ["data-skin"] });
     return () => {
       offVisibility();
       offRequest?.();
       offPrefs();
+      skin.disconnect();
     };
   }, [bridge, publish]);
 
