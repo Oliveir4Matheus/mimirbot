@@ -30,6 +30,7 @@ export function HudApp() {
   const [captureShot, setCaptureShot] = useState<{ shot: HudCaptureResult; mode: "area" | "screen" } | null>(null);
   const [captureResult, setCaptureResult] = useState<HudCaptureResult | null>(null);
   const [lastBotId, setLastBotId] = useState<string | null>(null);
+  const pendingNewChat = useRef<{ botId: string; from: string } | null>(null);
   const [stale, setStale] = useState(false);
   const [visible, setVisible] = useState(true);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -45,6 +46,16 @@ export function HudApp() {
     const timer = setTimeout(() => setStale(true), 15_000 - age);
     return () => clearTimeout(timer);
   }, [snapshot?.at]);
+
+  useEffect(() => {
+    const pending = pendingNewChat.current;
+    if (!pending || !snapshot) return;
+    const bot = snapshot.bots.find((candidate) => candidate.id === pending.botId);
+    if (!bot?.threadId || bot.threadId === pending.from) return;
+    pendingNewChat.current = null;
+    dispatchUi({ type: "open-conversation", botId: bot.id, threadId: bot.threadId });
+    setLastBotId(bot.id);
+  }, [snapshot]);
 
   useEffect(() => {
     if (!bridge || !snapshot || snapshot.prefs.autoHide === "off" || !visible) return;
@@ -285,6 +296,15 @@ export function HudApp() {
     dispatchUi({ type: "close-panel" });
   };
   const sendIntent = (intent: HudIntent) => sendHudIntent(intent);
+  const startNewChat = (botId: string) => {
+    const bot = snapshot.bots.find((candidate) => candidate.id === botId);
+    const pending = { botId, from: bot?.threadId ?? "" };
+    pendingNewChat.current = pending;
+    sendHudIntent({ type: "new-thread", botId });
+    window.setTimeout(() => {
+      if (pendingNewChat.current === pending) pendingNewChat.current = null;
+    }, 10_000);
+  };
 
   return (
     <div data-hud-panel={ui.panel} data-hud-conversation={ui.conversation?.threadId ?? ""} className="relative flex h-screen w-screen items-stretch justify-end overflow-hidden bg-transparent">
@@ -327,6 +347,7 @@ export function HudApp() {
           onOpenDetail={(id) => dispatchUi({ type: "open-detail", notificationId: id, from: "bot" })}
           onOpenConversation={(threadId) => openConversation(selectedBot.id, threadId)}
           onOpenAppThread={(threadId) => openApp(selectedBot.id, threadId)}
+          onNewChat={startNewChat}
         />
       )}
       {!captureShot && !ui.conversation && ui.panel === "notifications" && (

@@ -43,6 +43,16 @@ describe("HUD surfaces", () => {
     expect(html).toContain("Research thread");
   });
 
+  it("shows at most ten notification rows and keeps the rest scrollable", () => {
+    const many = Array.from({ length: 12 }, (_, index) => entry({ id: `n${index}`, at: index + 1, title: `Item ${index}` }));
+    const html = renderToStaticMarkup(
+      <HudNotificationList entries={many} snapshot={snapshot({ notifications: many })} onOpen={() => {}} showBot empty="Nothing" />,
+    );
+    expect(html).toContain('data-hud-notification-limit="10"');
+    expect(html).toContain("max-height:600px");
+    expect(html).toContain("Item 11");
+  });
+
   it("shows only the hovered bot's notifications and its status on the right", () => {
     const html = renderToStaticMarkup(
       <HudHoverPreview bot={snapshot().bots[0]!} snapshot={snapshot({

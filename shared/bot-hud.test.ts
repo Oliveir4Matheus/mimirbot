@@ -141,12 +141,14 @@ describe("bot HUD contract", () => {
   });
 
   it("validates every beta intent and rejects unknown shapes", () => {
+    expect(isHudIntent({ type: "new-thread", botId: "a" })).toBe(true);
     expect(isHudIntent({ type: "open-thread", botId: "a", threadId: "t" })).toBe(true);
     expect(isHudIntent({ type: "reply", botId: "a", threadId: "t", text: "hi", attachments: [], sendId: "s" })).toBe(true);
     expect(isHudIntent({ type: "capture", mode: "area" })).toBe(true);
     expect(isHudIntent({ type: "set-model", botId: "a", selection: { instanceId: "i", model: "m" }, updateBotDefault: false })).toBe(true);
     expect(isHudIntent({ type: "capture", mode: "window" })).toBe(false);
     expect(isHudIntent({ type: "open-thread", botId: "a" })).toBe(false);
+    expect(isHudIntent({ type: "new-thread" })).toBe(false);
     expect(isHudIntent(null)).toBe(false);
   });
 

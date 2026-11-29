@@ -174,6 +174,12 @@ async function main() {
   assert.doesNotMatch(dock, /Scout finished/);
   checks.push("dock running + only its notifications");
 
+  const beforeNewChat = intents.filter((intent) => intent.type === "new-thread").length;
+  await click("New chat");
+  assert.equal(intents.filter((intent) => intent.type === "new-thread").length, beforeNewChat + 1);
+  assert.deepEqual(intents.filter((intent) => intent.type === "new-thread").at(-1), { type: "new-thread", botId: "atlas" });
+  checks.push("new chat intent");
+
   await click("Notifications (3)");
   await waitFor(`document.body.innerText.includes("Mark all read")`);
   const bell = await text();

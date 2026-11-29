@@ -7560,6 +7560,7 @@
   "hud.dock.nothingRunning": "Nothing running.",
   "hud.dock.notifications": "Notifications ({count})",
   "hud.dock.openConversation": "Open conversation",
+  "hud.dock.newChat": "New chat",
   "hud.dock.conversation": "Conversation",
   "hud.dock.empty": "Nothing delivered yet.",
   "hud.dock.viewLive": "View live",

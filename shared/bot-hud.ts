@@ -226,6 +226,7 @@ export interface HudReplyAttachment {
 export type HudIntent =
   | { type: "open-thread"; botId: string; threadId: string; workflowRunId?: string }
   | { type: "open-app"; botId?: string; threadId?: string; workflowRunId?: string }
+  | { type: "new-thread"; botId: string }
   | { type: "read"; ids: string[] }
   | { type: "read-thread"; threadId: string }
   | { type: "watch-thread"; botId: string; threadId: string; limit?: number }
@@ -320,6 +321,8 @@ export function isHudIntent(value: unknown): value is HudIntent {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Record<string, unknown>;
   switch (candidate.type) {
+    case "new-thread":
+      return typeof candidate.botId === "string";
     case "open-thread":
       return typeof candidate.botId === "string" && typeof candidate.threadId === "string" &&
         (candidate.workflowRunId === undefined || typeof candidate.workflowRunId === "string");

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { SquarePen, X } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -18,6 +18,7 @@ export function HudBotDock({
   onOpenDetail,
   onOpenConversation,
   onOpenAppThread,
+  onNewChat,
 }: {
   bot: HudBot;
   snapshot: HudSnapshot;
@@ -25,6 +26,7 @@ export function HudBotDock({
   onOpenDetail: (id: string) => void;
   onOpenConversation: (threadId: string) => void;
   onOpenAppThread: (threadId: string) => void;
+  onNewChat: (botId: string) => void;
 }) {
   const status = hudBotStatusOf(bot, snapshot.notifications);
   const model = hudModelLabel(bot, snapshot.instances);
@@ -62,6 +64,15 @@ export function HudBotDock({
             {t(hudStatusKey(status))}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => onNewChat(bot.id)}
+          aria-label={t("hud.dock.newChat")}
+          title={t("hud.dock.newChat")}
+          className="grid size-7 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+        >
+          <SquarePen size={15} />
+        </button>
         <button
           type="button"
           onClick={onClose}

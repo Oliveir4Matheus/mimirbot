@@ -6,6 +6,9 @@ import { BotAvatar } from "@/components/Avatar";
 import { KIND_LOOK } from "@/components/notification-kind-look";
 import { hudAvatarBot, hudTime } from "./hud-format";
 
+export const HUD_NOTIFICATION_VIEWPORT = 10;
+const HUD_NOTIFICATION_ROW_HEIGHT = 60;
+
 export function HudNotificationList({
   entries,
   snapshot,
@@ -21,7 +24,12 @@ export function HudNotificationList({
 }) {
   if (entries.length === 0) return <p className="px-3.5 py-6 text-[12.5px] text-ink-secondary">{empty}</p>;
   return (
-    <ul className="min-h-0 flex-1 overflow-y-auto" aria-label={t("hud.notifications.title")}>
+    <ul
+      className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+      aria-label={t("hud.notifications.title")}
+      data-hud-notification-limit={HUD_NOTIFICATION_VIEWPORT}
+      style={{ maxHeight: HUD_NOTIFICATION_VIEWPORT * HUD_NOTIFICATION_ROW_HEIGHT }}
+    >
       {entries.map((entry) => {
         const bot = snapshot.bots.find((candidate) => candidate.id === entry.botId);
         const look = KIND_LOOK[entry.kind] ?? KIND_LOOK.done;
@@ -32,7 +40,7 @@ export function HudNotificationList({
               type="button"
               onClick={() => onOpen(entry.id)}
               title={entry.title}
-              className="flex w-full gap-2.5 border-b border-hairline/20 px-3.5 py-2.5 text-left hover:bg-raised/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+              className="flex h-[60px] w-full gap-2.5 overflow-hidden border-b border-hairline/20 px-3.5 py-1.5 text-left hover:bg-raised/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {bot ? (
                 <span className="mt-px shrink-0" aria-hidden="true">
@@ -41,7 +49,7 @@ export function HudNotificationList({
               ) : (
                 <Icon size={16} aria-hidden="true" className={cn("mt-0.5 shrink-0", look.className)} />
               )}
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 leading-tight">
                 <span className="flex items-baseline gap-1.5 text-[12.5px] font-medium text-ink">
                   {!entry.read && <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />}
                   {showBot && <span className="shrink-0 max-w-[45%] truncate">{entry.botName}</span>}

@@ -79,7 +79,7 @@ describe("HUD surfaces", () => {
 
   it("dock shows only that bot's running turn and notifications", () => {
     const html = renderToStaticMarkup(
-      <HudBotDock bot={snapshot().bots[0]!} snapshot={snapshot()} onClose={noop} onOpenDetail={noop} onOpenConversation={noop} onOpenAppThread={noop} />,
+      <HudBotDock bot={snapshot().bots[0]!} snapshot={snapshot()} onClose={noop} onOpenDetail={noop} onOpenConversation={noop} onOpenAppThread={noop} onNewChat={noop} />,
     );
     expect(html).toContain("Quarterly report");
     expect(html).toContain("Reading the sources");

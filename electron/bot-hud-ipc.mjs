@@ -6,7 +6,7 @@ const HUD_TEXT_CAP = 64 * 1024;
 const HUD_ID_CAP = 160;
 const HUD_ATTACHMENT_CAP = 10 * 1024 * 1024;
 const INTENT_TYPES = new Set([
-  "open-thread", "open-app", "read", "read-thread", "watch-thread", "unwatch-thread",
+  "open-thread", "open-app", "new-thread", "read", "read-thread", "watch-thread", "unwatch-thread",
   "reply", "interrupt", "set-model", "toggle", "capture", "cancel-capture", "refresh",
 ]);
 
@@ -31,6 +31,8 @@ export function validHudIntent(value) {
     return false;
   }
   switch (value.type) {
+    case "new-thread":
+      return stringWithin(value.botId);
     case "open-thread":
       return stringWithin(value.botId) && stringWithin(value.threadId) &&
         (value.workflowRunId === undefined || stringWithin(value.workflowRunId));

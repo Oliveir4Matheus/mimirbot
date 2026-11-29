@@ -223,6 +223,10 @@ export function useHudPublisher({ state, dispatch }: { state: AppState; dispatch
           openNotificationTarget(dispatch, { botId: intent.botId, threadId: intent.threadId, ...(intent.workflowRunId ? { workflowRunId: intent.workflowRunId } : {}) }, stateRef.current, showThreadsRef.current);
           break;
         }
+        case "new-thread": {
+          dispatch({ type: "newTask", botId: intent.botId });
+          break;
+        }
         case "open-app": {
           if (intent.threadId) {
             openNotificationTarget(dispatch, { botId: intent.botId ?? "", threadId: intent.threadId, ...(intent.workflowRunId ? { workflowRunId: intent.workflowRunId } : {}) }, stateRef.current, showThreadsRef.current);
