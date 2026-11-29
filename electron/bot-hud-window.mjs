@@ -78,7 +78,7 @@ export function createBotHudWindow({
   }
 
   function anchor() {
-    return state.surfaces.conversation ? "bottom" : "center";
+    return "center";
   }
 
   function bounds() {

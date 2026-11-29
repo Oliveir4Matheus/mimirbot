@@ -164,7 +164,7 @@ test("surfaces resize tight bounds and the snapshot reaches the page", () => {
   hud.show();
   hud.setSurfaces({ conversation: true });
   assert.equal(FakeWindow.last.bounds.width, 64 + 420);
-  assert.equal(FakeWindow.last.bounds.y, 1080 - FakeWindow.last.bounds.height - 8);
+  assert.equal(FakeWindow.last.bounds.y, Math.max(8, Math.round((1080 - FakeWindow.last.bounds.height) / 2)));
   hud.publish({ v: 1, seq: 1 });
   assert.deepEqual(sent.at(-1), ["hud:state", { v: 1, seq: 1 }]);
 });
@@ -175,7 +175,7 @@ test("Wayland sizes the window and asks KWin to pin it instead of positioning it
   hud.show();
   hud.setSurfaces({ conversation: true });
   assert.deepEqual(FakeWindow.last.size, { width: 64 + 420, height: Math.round(1080 * 0.6) });
-  assert.deepEqual(positioner.pins.at(-1), { area: { x: 0, y: 0, width: 1920, height: 1080 }, anchor: "bottom" });
+  assert.deepEqual(positioner.pins.at(-1), { area: { x: 0, y: 0, width: 1920, height: 1080 }, anchor: "center" });
   assert.equal(calls.some(([name]) => name === "setBounds"), false);
   hud.setSurfaces({ dock: true });
   assert.deepEqual(positioner.pins.at(-1), { area: { x: 0, y: 0, width: 1920, height: 1080 }, anchor: "center" });
@@ -258,16 +258,16 @@ test("a surface change cannot shrink the HUD while the capture overlay is open",
   hud.hide();
 });
 
-test("the KWin overlay keeps the conversation anchor when it closes", async () => {
+test("the KWin overlay keeps the rail centered when it closes", async () => {
   const positioner = fakePositioner();
   const { hud } = harness({ session: "wayland", positioner });
   hud.show();
   hud.setSurfaces({ conversation: true });
   hud.setOverlay(true);
   await new Promise((resolve) => setTimeout(resolve, 0));
-  assert.equal(positioner.overlays.at(-1).anchor, "bottom");
+  assert.equal(positioner.overlays.at(-1).anchor, "center");
   hud.setOverlay(false);
-  assert.deepEqual(positioner.overlays.at(-1), { area: { x: 0, y: 0, width: 1920, height: 1080 }, open: false, anchor: "bottom" });
+  assert.deepEqual(positioner.overlays.at(-1), { area: { x: 0, y: 0, width: 1920, height: 1080 }, open: false, anchor: "center" });
   hud.hide();
 });
 

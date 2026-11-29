@@ -49,14 +49,14 @@ test("the compact conversation takes 60% of the work area", () => {
   assert.equal(hudConversationHeight({ x: 0, y: 0, width: 800, height: 300 }), 300 - HUD_MARGIN * 2);
 });
 
-test("tight bounds grow with the open surfaces and anchor the conversation to the bottom", () => {
+test("tight bounds grow with the open surfaces and center every surface", () => {
   const rail = hudSurfaceBounds({ workArea: display });
   assert.equal(rail.width, HUD_RAIL_WIDTH);
   const dock = hudSurfaceBounds({ workArea: display, dock: true });
   assert.equal(dock.width, HUD_RAIL_WIDTH + HUD_DOCK_WIDTH);
   const conversation = hudSurfaceBounds({ workArea: display, conversation: true });
   assert.equal(conversation.width, HUD_RAIL_WIDTH + HUD_CONVERSATION_WIDTH);
-  assert.equal(conversation.y, 1080 - conversation.height - HUD_MARGIN);
+  assert.equal(conversation.y, Math.max(HUD_MARGIN, Math.round((1080 - conversation.height) / 2)));
 });
 
 test("a preferred display wins and a missing one falls back to the primary", () => {

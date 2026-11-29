@@ -47,7 +47,7 @@ export function hudSurfaceBounds({ workArea, railWidth = HUD_RAIL_WIDTH, dock = 
   const height = conversation
     ? hudConversationHeight(workArea)
     : Math.min(HUD_MAX_HEIGHT, Math.max(0, workArea.height - margin * 2));
-  return resolveHudBounds({ workArea, width, height, edge, margin, anchor: conversation ? "bottom" : "center" });
+  return resolveHudBounds({ workArea, width, height, edge, margin, anchor: "center" });
 }
 
 /** Electron reports tracks/display ids as numbers; clamp a persisted id to one display. */
