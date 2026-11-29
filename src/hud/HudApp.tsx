@@ -327,7 +327,7 @@ export function HudApp() {
       )}
       {!captureShot && ui.conversation && conversationBot && (
         <Suspense fallback={
-          <div data-hud-surface className="flex h-full w-[420px] shrink-0 items-center justify-center border-l border-hairline/40 bg-card/98 text-[12px] text-ink-secondary">
+          <div data-hud-surface className="flex h-full w-[360px] shrink-0 items-center justify-center border-l border-hairline/40 bg-card/98 text-[12px] text-ink-secondary">
             {t("hud.conversation.loading")}
           </div>
         }>

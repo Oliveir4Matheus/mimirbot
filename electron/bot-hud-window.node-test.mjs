@@ -163,7 +163,7 @@ test("surfaces resize tight bounds and the snapshot reaches the page", () => {
   const { hud, FakeWindow, sent } = harness();
   hud.show();
   hud.setSurfaces({ conversation: true });
-  assert.equal(FakeWindow.last.bounds.width, 64 + 420);
+  assert.equal(FakeWindow.last.bounds.width, 64 + 360);
   assert.equal(FakeWindow.last.bounds.y, Math.max(8, Math.round((1080 - FakeWindow.last.bounds.height) / 2)));
   hud.publish({ v: 1, seq: 1 });
   assert.deepEqual(sent.at(-1), ["hud:state", { v: 1, seq: 1 }]);
@@ -174,7 +174,7 @@ test("Wayland sizes the window and asks KWin to pin it instead of positioning it
   const { hud, FakeWindow, calls } = harness({ session: "wayland", positioner });
   hud.show();
   hud.setSurfaces({ conversation: true });
-  assert.deepEqual(FakeWindow.last.size, { width: 64 + 420, height: Math.round(1080 * 0.6) });
+  assert.deepEqual(FakeWindow.last.size, { width: 64 + 360, height: Math.round(1080 * 0.6) });
   assert.deepEqual(positioner.pins.at(-1), { area: { x: 0, y: 0, width: 1920, height: 1080 }, anchor: "center" });
   assert.equal(calls.some(([name]) => name === "setBounds"), false);
   hud.setSurfaces({ dock: true });
@@ -185,7 +185,7 @@ test("a Wayland compositor without KWin keeps the size and leaves placement alon
   const { hud, FakeWindow, calls } = harness({ session: "wayland" });
   hud.show();
   hud.setSurfaces({ conversation: true });
-  assert.deepEqual(FakeWindow.last.size, { width: 64 + 420, height: Math.round(1080 * 0.6) });
+  assert.deepEqual(FakeWindow.last.size, { width: 64 + 360, height: Math.round(1080 * 0.6) });
   assert.equal(calls.some(([name]) => name === "setBounds"), false);
 });
 

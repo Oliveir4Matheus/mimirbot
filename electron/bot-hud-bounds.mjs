@@ -2,7 +2,7 @@
 
 export const HUD_RAIL_WIDTH = 64;
 export const HUD_DOCK_WIDTH = 360;
-export const HUD_CONVERSATION_WIDTH = 420;
+export const HUD_CONVERSATION_WIDTH = 360;
 export const HUD_MARGIN = 8;
 export const HUD_MAX_HEIGHT = 760;
 export const HUD_MIN_CONVERSATION_HEIGHT = 320;

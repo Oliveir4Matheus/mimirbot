@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowUpRight, Camera, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Camera, Paperclip, Plus, Square, X } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
@@ -63,6 +63,9 @@ export function HudConversation({
   const [text, setText, attachments, setAttachments] = useComposerDraft(draftId);
   const [replyTo, setReplyTo] = useState<HudMessage | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const plusRef = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
   const sendKey = useSendKey();
   const listRef = useRef<HTMLDivElement>(null);
   const consumedCapture = useRef<string | null>(null);
@@ -72,6 +75,17 @@ export function HudConversation({
   const mentionPeers: MentionPeer[] = snapshot.bots
     .filter((candidate) => candidate.id !== bot.id)
     .map((candidate) => ({ name: candidate.name, color: candidate.color }));
+
+  useEffect(() => {
+    if (!plusOpen) return;
+    const close = (event: PointerEvent) => {
+      if (event.target instanceof Node && !plusRef.current?.contains(event.target)) setPlusOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setPlusOpen(false); };
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", escape);
+    return () => { window.removeEventListener("pointerdown", close); window.removeEventListener("keydown", escape); };
+  }, [plusOpen]);
 
   useEffect(() => {
     if (!capture || consumedCapture.current === capture.dataUrl) return;
@@ -152,7 +166,7 @@ export function HudConversation({
     <section
       data-hud-surface
       aria-label={t("hud.conversation.title", { name: bot.name })}
-      className="flex h-full w-[420px] max-w-[calc(100vw-72px)] shrink-0 flex-col overflow-visible border-l border-hairline/40 bg-card/98 shadow-[-12px_0_30px_rgba(0,0,0,0.22)]"
+      className="flex h-full w-[360px] max-w-[calc(100vw-72px)] shrink-0 flex-col overflow-visible border-l border-hairline/40 bg-card/98 shadow-[-12px_0_30px_rgba(0,0,0,0.22)]"
     >
       <header className="flex items-center gap-2 border-b border-hairline/40 px-3 py-2">
         <span aria-hidden="true" className="shrink-0">
@@ -252,34 +266,55 @@ export function HudConversation({
           onNotice={setNotice}
           uploadImage={uploadImage}
         />
-        <div className="flex items-end gap-1.5">
-          <label className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-within:outline focus-within:outline-2 focus-within:outline-focus" title={t("hud.composer.attach")}>
-            <Paperclip size={16} />
-            <span className="sr-only">{t("hud.composer.attach")}</span>
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (!file) return;
-                void uploadImage(file).then((attachment) => {
-                  if (attachment) setAttachments((current) => [...current, attachment]);
-                });
-              }}
-            />
-          </label>
-          <button
-            type="button"
-            onClick={onCapture}
-            disabled={!captureAvailable}
-            aria-label={t("hud.composer.capture")}
-            title={captureAvailable ? t("hud.composer.capture") : captureReason}
-            className="grid size-8 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
-          >
-            <Camera size={16} />
-          </button>
+        <div className="flex items-end gap-1 rounded-[22px] border border-hairline/60 bg-panel/95 px-1.5 py-1 shadow-[0_2px_12px_rgba(0,0,0,0.05)] focus-within:border-hairline">
+          <div className="relative shrink-0" ref={plusRef}>
+            <button
+              type="button"
+              onClick={() => setPlusOpen((open) => !open)}
+              aria-label={t("common.add")}
+              aria-expanded={plusOpen}
+              title={t("common.add")}
+              className="grid size-8 place-items-center rounded-full text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <Plus size={18} />
+            </button>
+            {plusOpen && (
+              <div role="menu" className="absolute bottom-10 left-0 z-50 w-52 overflow-hidden rounded-xl border border-hairline/60 bg-card/98 p-1 shadow-2xl">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setPlusOpen(false); fileInput.current?.click(); }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-ink hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+                >
+                  <Paperclip size={15} className="text-ink-secondary" /> {t("hud.composer.attach")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => { setPlusOpen(false); onCapture(); }}
+                  disabled={!captureAvailable}
+                  title={captureAvailable ? t("hud.composer.capture") : captureReason}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[12px] text-ink hover:bg-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Camera size={15} className="text-ink-secondary" /> {t("hud.composer.capture")}
+                </button>
+              </div>
+            )}
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              void uploadImage(file).then((attachment) => {
+                if (attachment) setAttachments((current) => [...current, attachment]);
+              });
+            }}
+          />
           <textarea
             value={text}
             onChange={(event) => setText(event.target.value)}
@@ -301,7 +336,7 @@ export function HudConversation({
             rows={1}
             placeholder={t("composer.placeholder.bot", { name: bot.name })}
             aria-label={t("hud.composer.label", { name: bot.name })}
-            className="max-h-32 min-h-[34px] min-w-0 flex-1 resize-none rounded-lg border border-hairline/60 bg-panel px-2.5 py-1.5 text-[12.5px] text-ink placeholder:text-ink-tertiary focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            className="max-h-32 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-[13px] leading-5 text-ink placeholder:text-ink-tertiary focus:outline-none"
           />
           {threadBusy ? (
             <button
@@ -309,9 +344,9 @@ export function HudConversation({
               onClick={() => onIntent({ type: "interrupt", botId: bot.id, threadId })}
               aria-label={t("chat.stop")}
               title={t("chat.stop")}
-              className="grid size-8 shrink-0 place-items-center rounded-md bg-danger/15 text-danger hover:bg-danger/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-raised text-ink-secondary hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
             >
-              <Square size={14} />
+              <Square size={14} className="fill-current" />
             </button>
           ) : null}
           <button
@@ -320,12 +355,11 @@ export function HudConversation({
             disabled={!text.trim() && attachments.length === 0}
             aria-label={t("composer.send.message")}
             title={`${t("composer.send.message")} (${sendKeyLabel(sendKey)})`}
-            className="grid size-8 shrink-0 place-items-center rounded-md bg-accent text-accent-ink disabled:opacity-40 hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-accent-ink hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-40"
           >
-            <ArrowUpRight size={16} />
+            <ArrowUp size={16} />
           </button>
         </div>
-        <p className="mt-1 text-right text-[10px] text-ink-tertiary">{t("hud.composer.hint", { key: sendKeyLabel(sendKey) })}</p>
       </div>
     </section>
   );
