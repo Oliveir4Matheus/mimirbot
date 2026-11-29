@@ -11,6 +11,8 @@ export interface PublishedPageRecord {
   title: string;
   botId: string;
   source: string;
+  /** Kept and served on this computer rather than at a MimirBot account's public link. */
+  local?: boolean;
   cards: Array<{ threadId: string; messageId: string }>;
   createdAt: number;
   updatedAt: number;
@@ -58,11 +60,11 @@ export class PublishedPagesStore {
   }
 
   /** Records a publish (a new page or an update) and the card that shows it. */
-  published(input: { pageId: string; url: string; title: string; botId: string; source: string; card: { threadId: string; messageId: string } | null }, now = Date.now()): PublishedPageRecord {
+  published(input: { pageId: string; url: string; title: string; botId: string; source: string; local?: boolean; card: { threadId: string; messageId: string } | null }, now = Date.now()): PublishedPageRecord {
     const existing = this.get(input.pageId);
     const cards = [...(existing?.cards ?? []), ...(input.card ? [input.card] : [])].slice(-MAX_CARDS);
-    const record: PublishedPageRecord = { pageId: input.pageId, url: input.url, title: input.title, botId: input.botId, source: input.source, cards,
-      createdAt: existing?.createdAt ?? now, updatedAt: now };
+    const record: PublishedPageRecord = { pageId: input.pageId, url: input.url, title: input.title, botId: input.botId, source: input.source,
+      ...(input.local ? { local: true } : {}), cards, createdAt: existing?.createdAt ?? now, updatedAt: now };
     this.records = [...this.records.filter((each) => each.pageId !== input.pageId), record].slice(-MAX_RECORDS);
     this.save();
     return record;

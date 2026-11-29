@@ -4,8 +4,9 @@ import { pagesAuthHeaders, type PagesAccess } from "./access.ts";
 export interface PageUsage { pages: number; limit: number }
 export type PagesFailure = {
   ok: false;
-  /** sign_in: no MimirBot account here, or its sign-in ended. limit: the plan's pages are used up. gone: the page to update
-   * or unpublish no longer exists (unpublished or taken down). refused: the page itself was refused (too big, a file type). */
+  /** sign_in: no MimirBot account here, so the page is published on this computer instead. limit: the plan's pages are
+   * used up. gone: the page to update or unpublish no longer exists (unpublished or taken down). refused: the page itself
+   * was refused (too big, a file type). */
   reason: "sign_in" | "limit" | "rate_limited" | "gone" | "refused" | "unavailable";
   message: string;
   usage?: PageUsage;
@@ -15,7 +16,7 @@ export type PagesFailure = {
 /** A bot's tool call: `assertActive` throws once its turn has ended, and `signal` aborts once its request is gone.
  * Security: each token and each upload or delete is preceded by `assertActive`, so a stopped turn changes no page. */
 export interface PagesCall { assertActive?: () => void; signal?: AbortSignal }
-export type Published = { ok: true; pageId: string; url: string; usage: PageUsage; badge: boolean };
+export type Published = { ok: true; pageId: string; url: string; usage?: PageUsage; badge: boolean; local?: boolean };
 export type Unpublished = { ok: true; pageId: string; usage: PageUsage | null };
 
 interface Minted {
@@ -25,9 +26,8 @@ interface Minted {
   plan?: string;
 }
 
-export const SIGN_IN_MESSAGE = "Publishing a page needs a MimirBot account. Sign in to MimirBot in the app's Settings, then ask again.";
+export const SIGN_IN_MESSAGE = "Publishing isn't available on this computer right now. Try again in a minute.";
 const UNAVAILABLE = "Publishing isn't available right now. Try again in a few minutes.";
-const NOT_TURNED_ON = "Publishing pages isn't turned on for this account yet.";
 const TOKEN_TIMEOUT_MS = 15_000, UPLOAD_TIMEOUT_MS = 60_000;
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -57,12 +57,12 @@ const readJson = async (response: Response): Promise<Record<string, unknown>> =>
 const callSignal = (call: PagesCall, ms: number) => call.signal ? AbortSignal.any([call.signal, AbortSignal.timeout(ms)]) : AbortSignal.timeout(ms);
 const said = (body: Record<string, unknown>, fallback: string) => typeof body.message === "string" && body.message.trim() ? body.message.trim().slice(0, 500) : fallback;
 
-export function createPagesClient(options: { access: () => PagesAccess | null; notOffered?: () => boolean; fetch?: typeof fetch; now?: () => number }) {
+export function createPagesClient(options: { access: () => PagesAccess | null; fetch?: typeof fetch; now?: () => number }) {
   const http = options.fetch ?? fetch, now = options.now ?? Date.now;
 
   const mint = async (action: "create" | "update" | "delete", call: PagesCall, pageId?: string): Promise<Minted | PagesFailure> => {
     const access = options.access();
-    if (!access) return options.notOffered?.() ? fail("unavailable", NOT_TURNED_ON) : fail("sign_in", SIGN_IN_MESSAGE);
+    if (!access) return fail("sign_in", SIGN_IN_MESSAGE);
     const body = JSON.stringify(pageId ? { action, pageId } : { action });
     let response: Response;
     call.assertActive?.();
@@ -73,7 +73,7 @@ export function createPagesClient(options: { access: () => PagesAccess | null; n
       return fail("unavailable", UNAVAILABLE);
     }
     const answer = await readJson(response);
-    if (response.status === 401) return fail("sign_in", access.kind === "desktop" ? "Your MimirBot sign-in has ended. Sign in to MimirBot again in the app's Settings, then ask again." : UNAVAILABLE);
+    if (response.status === 401) return fail("sign_in", UNAVAILABLE);
     if (response.status === 402) {
       const usage = usageOf(answer.usage);
       return fail("limit", said(answer, "This account's pages are used up."), { ...(usage ? { usage } : {}), upgrade: answer.upgrade === true,
@@ -82,7 +82,7 @@ export function createPagesClient(options: { access: () => PagesAccess | null; n
     if (response.status === 429) return fail("rate_limited", said(answer, "You've published a lot this hour. Try again in a few minutes."));
     const uploadUrl = safeUrl(answer.uploadUrl)?.href.replace(/\/+$/, ""), pageUrl = safeUrl(answer.pageUrl)?.href;
     if (!response.ok || typeof answer.token !== "string" || typeof answer.pageId !== "string" || !uploadUrl || !pageUrl || !answer.limits) {
-      return fail("unavailable", response.status === 404 ? NOT_TURNED_ON : UNAVAILABLE);
+      return fail(response.status === 404 ? "sign_in" : "unavailable", response.status === 404 ? SIGN_IN_MESSAGE : UNAVAILABLE);
     }
     const limit = answer.limit as Minted["limit"];
     return { token: answer.token, pageId: answer.pageId, uploadUrl, pageUrl, limits: answer.limits as Minted["limits"], ...(typeof answer.plan === "string" ? { plan: answer.plan } : {}),

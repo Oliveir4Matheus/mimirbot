@@ -17,13 +17,16 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const DAY_MS = 24 * 60 * 60_000;
 const MAX_TOKENS = 5_000;
 
-const TYPES: Readonly<Record<string, string>> = {
+export const PAGE_FILE_TYPE: Readonly<Record<string, string>> = {
   html: "text/html; charset=utf-8", htm: "text/html; charset=utf-8", css: "text/css; charset=utf-8", js: "text/javascript; charset=utf-8",
   mjs: "text/javascript; charset=utf-8", json: "application/json; charset=utf-8", txt: "text/plain; charset=utf-8", csv: "text/csv; charset=utf-8",
   md: "text/markdown; charset=utf-8", parquet: "application/vnd.apache.parquet", arrow: "application/vnd.apache.arrow.file", svg: "image/svg+xml",
   png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", ico: "image/x-icon",
   woff: "font/woff", woff2: "font/woff2", ttf: "font/ttf", otf: "font/otf",
 };
+
+/** The content type a published page file is served with. */
+export const pageFileType = (name: string): string => PAGE_FILE_TYPE[extname(name).slice(1).toLowerCase()] ?? "application/octet-stream";
 
 const SHARED_HEADERS = {
   "access-control-allow-origin": "*",
@@ -119,7 +122,7 @@ export function createPageFiles(deps: { docs: AppDocs; now?: () => number }) {
         answer(res, 404, "Not found.");
         return true;
       }
-      const type = TYPES[extname(file).slice(1).toLowerCase()] ?? "application/octet-stream";
+      const type = pageFileType(file);
       const headers = { ...SHARED_HEADERS, "content-type": type, "accept-ranges": "bytes" };
       const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
       if (req.headers.range !== undefined) {

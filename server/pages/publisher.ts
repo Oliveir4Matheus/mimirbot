@@ -1,7 +1,8 @@
 import { PAGE_ID, type PublishedPageCard } from "../../shared/published-page.ts";
 import { redactSecretsInText } from "../../shared/redact.ts";
 import { PageBundleError, pageSource, readPageBundle, type PageBundle } from "./bundle.ts";
-import type { PagesCall, PagesClient, PagesFailure, PageUsage } from "./client.ts";
+import type { PagesCall, PagesClient, PagesFailure, PageUsage, Published } from "./client.ts";
+import type { LocalPages } from "./local.ts";
 import type { PublishedPagesStore } from "./store.ts";
 
 /** What a publish or unpublish comes to: the sentence for the bot (or the person's card), and whether it failed. */
@@ -32,7 +33,7 @@ const usageWords = (usage: PageUsage) => `${usage.pages} of ${usage.limit} pages
 export function cardText(card: PublishedPageCard): string {
   if (card.state === "limit") return card.message ?? "This account's pages are used up.";
   if (card.state === "unpublished") return `Unpublished “${card.title}”. Its link no longer opens.`;
-  return `Published “${card.title}”: ${card.url}${card.usage ? ` (${usageWords(card.usage)})` : ""}`;
+  return `Published “${card.title}”: ${card.url}${card.local ? " (on this computer)" : ""}${card.usage ? ` (${usageWords(card.usage)})` : ""}`;
 }
 
 const failureStatus: Record<PagesFailure["reason"], number> = { sign_in: 403, limit: 402, rate_limited: 429, gone: 410, refused: 400, unavailable: 503 };
@@ -40,6 +41,8 @@ const failureStatus: Record<PagesFailure["reason"], number> = { sign_in: 403, li
 export function createPagePublisher(deps: {
   client: PagesClient;
   store: PublishedPagesStore;
+  /** Pages kept and served on this computer, for when the server has no MimirBot account to publish with. */
+  local?: LocalPages;
   /** Re-draws a card already in a conversation (an unpublished page's). */
   patch: (threadId: string, messageId: string, text: string, card: PublishedPageCard) => void;
 }) {
@@ -97,11 +100,21 @@ export function createPagePublisher(deps: {
     if (!title) return TITLE_REQUIRED;
     const remembered = input.pageId ? store.get(input.pageId) : store.fromSource(input.botId, bundle.source);
     const target = input.pageId ?? remembered?.pageId;
-    let result = await client.publish({ title, files: bundle.files, ...(target ? { pageId: target } : {}) }, input.call);
-    // The page this folder was published to before is gone (unpublished, or taken down): it gets a new link.
-    if (!result.ok && result.reason === "gone" && !input.pageId && target) {
-      store.forget(target);
-      result = await client.publish({ title, files: bundle.files }, input.call);
+    const localTarget = Boolean(target && (remembered?.local || (deps.local ? await deps.local.has(target) : false)));
+    let result: Published | PagesFailure;
+    if (localTarget && deps.local) {
+      result = await deps.local.publish({ title, files: bundle.files, ...(target ? { pageId: target } : {}) }, input.call);
+    } else {
+      result = await client.publish({ title, files: bundle.files, ...(target ? { pageId: target } : {}) }, input.call);
+      // The page this folder was published to before is gone (unpublished, or taken down): it gets a new link.
+      if (!result.ok && result.reason === "gone" && !input.pageId && target) {
+        store.forget(target);
+        result = await client.publish({ title, files: bundle.files }, input.call);
+      }
+      // No MimirBot account, or its sign-in ended: the page is published on this computer instead.
+      if (!result.ok && result.reason === "sign_in" && deps.local) {
+        result = await deps.local.publish({ title, files: bundle.files, ...(target ? { pageId: target } : {}) }, input.call);
+      }
     }
     if (!result.ok) {
       if (result.reason === "limit") {
@@ -112,14 +125,17 @@ export function createPagePublisher(deps: {
       }
       return { status: failureStatus[result.reason], text: result.message };
     }
-    const card: PublishedPageCard = { state: "live", title, pageId: result.pageId, url: result.url, usage: result.usage };
+    const card: PublishedPageCard = { state: "live", title, pageId: result.pageId, url: result.url, ...(result.usage ? { usage: result.usage } : {}),
+      ...(result.local ? { local: true } : {}) };
     const messageId = input.post(cardText(card), card, bundle);
     store.published({ pageId: result.pageId, url: result.url, title, botId: remembered?.botId ?? input.botId, source: bundle.source,
-      card: messageId ? { threadId: input.threadId, messageId } : null });
+      ...(result.local ? { local: true } : {}), card: messageId ? { threadId: input.threadId, messageId } : null });
     const updated = Boolean(target) && result.pageId === target;
     const lines = [
       updated ? `Updated “${title}” at the same link: ${result.url}` : `Published “${title}” at ${result.url}`,
-      `Page id ${result.pageId}. This account now has ${usageWords(result.usage)}.`,
+      result.local
+        ? `Page id ${result.pageId}. The link works on this computer only.`
+        : `Page id ${result.pageId}. This account now has ${result.usage ? usageWords(result.usage) : "its pages"}.`,
       "A card with the link, Copy link and Unpublish is in the chat. Publishing the same file or folder again updates this same link.",
       ...(result.badge ? ["Free pages carry a small “Made with MimirBot” badge."] : []),
       ...(bundle.skipped.length ? [`Left out ${bundle.skipped.length} file${bundle.skipped.length === 1 ? "" : "s"} a page can't serve: ${bundle.skipped.slice(0, 5).join(", ")}${bundle.skipped.length > 5 ? ", …" : ""}.`] : []),
@@ -144,7 +160,8 @@ export function createPagePublisher(deps: {
       }
       if (!pageId) return { status: 400, text: "Pass the page_id of the page to unpublish, or the path it was published from." };
       const title = store.get(pageId)?.title;
-      const result = await client.unpublish(pageId, input.call);
+      const localPage = Boolean(store.get(pageId)?.local) || (deps.local ? await deps.local.has(pageId) : false);
+      const result = localPage && deps.local ? await deps.local.unpublish(pageId, input.call) : await client.unpublish(pageId, input.call);
       if (!result.ok && result.reason !== "gone") return { status: failureStatus[result.reason], text: result.message };
       const card = markUnpublished(pageId, result.ok ? result.usage : null)
         ?? { state: "unpublished" as const, title: title ?? pageId, pageId, ...(result.ok && result.usage ? { usage: result.usage } : {}) };

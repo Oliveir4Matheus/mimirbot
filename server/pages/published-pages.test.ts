@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,6 +7,7 @@ import type { PublishedPageCard } from "../../shared/published-page.ts";
 import { FAKE_DESKTOP_TOKEN, FAKE_HOME, FAKE_TOKEN_URL, fakePagesService } from "../testing/fake-pages.ts";
 import { applyIncludedPagesMessage, pagesHomeSignature } from "./access.ts";
 import { PageBundleError, readPageBundle } from "./bundle.ts";
+import { listenLocalPages } from "./local.ts";
 import { PublishedPagesStore } from "./store.ts";
 import { createPublishedPages } from "./service.ts";
 import { createPagesInternalRoutes, createPublishedPageRoutes, type AppPages } from "../routes/published-pages.ts";
@@ -37,6 +39,7 @@ function setup(options: { home?: boolean; quota?: number } = {}) {
   let ids = 0;
   const pages = createPublishedPages({ dataDir: data, cloudHome: options.home ? FAKE_HOME : null, fetch: (input, init) => service.fetch(input, init),
     patch: (threadId, messageId, text, card) => { const shown = cards.find((each) => each.id === messageId && each.threadId === threadId); if (shown) Object.assign(shown, { text, card }); } });
+  pages.local.setBaseUrl("http://127.0.0.1:8798");
   const post = (threadId: string) => (text: string, card: PublishedPageCard) => { const id = `m${++ids}`; cards.push({ threadId, id, text, card }); return id; };
   const publish = (input: { path: string; title?: string; pageId?: string; botId?: string; threadId?: string }) => pages.publisher.publish({
     botId: input.botId ?? "bot-1", threadId: input.threadId ?? "thread-1", path: input.path, title: input.title ?? "Bake sale",
@@ -45,25 +48,37 @@ function setup(options: { home?: boolean; quota?: number } = {}) {
 }
 
 describe("publishing a page", () => {
-  it("asks the person to sign in to MimirBot when this app has no account, and publishes nothing", async () => {
+  it("publishes on this computer when this app has no MimirBot account, with no sign-in", async () => {
     const f = setup();
     writeSite(join(f.work, "site"));
     const outcome = await f.publish({ path: "site" });
-    expect(outcome).toEqual({ status: 403, text: "Publishing a page needs a MimirBot account. Sign in to MimirBot in the app's Settings, then ask again." });
+    expect(outcome.status).toBe(200);
+    expect(outcome.text).toContain("Published “Bake sale” at http://127.0.0.1:8798/");
+    expect(outcome.text).toContain("The link works on this computer only.");
+    expect(outcome.text).not.toMatch(/sign in|account/iu);
     expect(f.service.minted).toEqual([]);
-    expect(f.cards).toEqual([]);
+    expect(f.cards).toHaveLength(1);
+    const [card] = f.cards;
+    expect(card!.card).toMatchObject({ state: "live", title: "Bake sale", local: true, url: expect.stringMatching(/^http:\/\/127\.0\.0\.1:8798\/[a-z0-9]{32}\/$/) });
+    expect(card!.text).toContain("(on this computer)");
+    expect(existsSync(join(f.data, "published-pages", card!.card.pageId!, "index.html"))).toBe(true);
+    expect(new PublishedPagesStore(join(f.data, "published-pages.json")).get(card!.card.pageId!)).toMatchObject({ local: true, title: "Bake sale",
+      url: card!.card.url });
   });
 
-  it("says publishing isn't turned on yet, never \"sign in\", when this signed-in desktop's Admin offers no pages", async () => {
+  it("publishes on this computer when this signed-in desktop's Admin offers no pages, without asking for anything", async () => {
     const f = setup();
     applyIncludedPagesMessage({ type: "openmausbot:included-pages", access: null, offered: false });
     writeSite(join(f.work, "site"));
     const outcome = await f.publish({ path: "site" });
-    expect(outcome.text).toBe("Publishing pages isn't turned on for this account yet.");
-    expect(f.service.minted).toEqual([]);
-    expect(f.cards).toEqual([]);
+    expect(outcome.status).toBe(200);
+    expect(outcome.text).toContain("The link works on this computer only.");
+    expect(outcome.text).not.toMatch(/sign in|not turned on/iu);
+    expect(f.cards).toHaveLength(1);
     applyIncludedPagesMessage({ type: "openmausbot:included-pages", access: null });
-    expect((await f.publish({ path: "site" })).text).toMatch(/^Publishing a page needs a MimirBot account/u);
+    const again = await f.publish({ path: "site" });
+    expect(again.status).toBe(200);
+    expect(f.cards.at(-1)!.card).toMatchObject({ local: true, pageId: f.cards[0]!.card.pageId });
   });
 
   it("publishes a folder to a new link with a card showing the link and the usage, and remembers it", async () => {
@@ -314,6 +329,110 @@ describe("unpublishing a page", () => {
   });
 });
 
+describe("pages kept on this computer", () => {
+  async function listening(f: ReturnType<typeof setup>) {
+    const server = f.pages.local.server();
+    const url = (await listenLocalPages(server, 0))!;
+    f.pages.local.setBaseUrl(url);
+    return { server, url };
+  }
+
+  it("serves only that page's files, with their content type, by exact path", async () => {
+    const f = setup();
+    const { server, url } = await listening(f);
+    try {
+      const site = writeSite(join(f.work, "site"), { "index.html": "<!doctype html><h1>Bake sale</h1>", "style.css": "h1{color:red}", "sub/index.html": "<p>Sub</p>" });
+      const outcome = await f.publish({ path: site });
+      expect(outcome.status).toBe(200);
+      const pageId = f.cards[0]!.card.pageId!;
+      const page = await fetch(`${url}/${pageId}/`);
+      expect(page.status).toBe(200);
+      expect(page.headers.get("content-type")).toBe("text/html; charset=utf-8");
+      expect(page.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(await page.text()).toBe("<!doctype html><h1>Bake sale</h1>");
+      const css = await fetch(`${url}/${pageId}/style.css`);
+      expect(css.headers.get("content-type")).toBe("text/css; charset=utf-8");
+      expect(await css.text()).toBe("h1{color:red}");
+      const redirected = await fetch(`${url}/${pageId}`, { redirect: "manual" });
+      expect(redirected.status).toBe(301);
+      expect(redirected.headers.get("location")).toBe(`/${pageId}/`);
+      expect(await (await fetch(`${url}/${pageId}/sub/`)).text()).toBe("<p>Sub</p>");
+      expect((await fetch(`${url}/${pageId}/`, { method: "HEAD" })).headers.get("content-length")).toBe("33");
+      expect((await fetch(`${url}/${pageId}/missing.css`)).status).toBe(404);
+      expect((await fetch(`${url}/abcdefghijklmnopqrstuvwxyz/`)).status).toBe(404);
+      expect((await fetch(`${url}/${pageId}/%2e%2e%2f%2e%2e%2fpublished-pages.json`)).status).toBe(400);
+      expect((await fetch(`${url}/${pageId}/..%2F..%2Fpublished-pages.json`)).status).toBe(400);
+      expect((await fetch(`${url}/`)).status).toBe(404);
+      const posted = await fetch(`${url}/${pageId}/`, { method: "POST" });
+      expect(posted.status).toBe(405);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("answers only a loopback Host, never a proxied request", async () => {
+    const f = setup();
+    const { server } = await listening(f);
+    try {
+      const site = writeSite(join(f.work, "site"));
+      await f.publish({ path: site });
+      const pageId = f.cards[0]!.card.pageId!;
+      const status = (headers: Record<string, string>) => new Promise<number>((resolve, reject) => {
+        const called = request({ host: "127.0.0.1", port: new URL(f.pages.local.baseUrl()!).port, path: `/${pageId}/`, headers }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        called.on("error", reject);
+        called.end();
+      });
+      expect(await status({ host: `127.0.0.1:${new URL(f.pages.local.baseUrl()!).port}` })).toBe(200);
+      expect(await status({ host: "pages.example.test" })).toBe(403);
+      expect(await status({ host: `127.0.0.1:${new URL(f.pages.local.baseUrl()!).port}`, "x-forwarded-for": "203.0.113.9" })).toBe(403);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("keeps one link when the same folder is published again, and takes the files and the link down together", async () => {
+    const f = setup();
+    const { server, url } = await listening(f);
+    try {
+      const site = writeSite(join(f.work, "site"), SITE);
+      await f.publish({ path: "site" });
+      const pageId = f.cards[0]!.card.pageId!;
+      writeSite(site, { "index.html": "<h1>Tomorrow</h1>" });
+      rmSync(join(site, "style.css"));
+      const again = await f.publish({ path: "site" });
+      expect(again.text).toContain(`Updated “Bake sale” at the same link: ${url}/${pageId}/`);
+      expect(f.cards.at(-1)!.card).toMatchObject({ pageId, local: true });
+      expect(await (await fetch(`${url}/${pageId}/`)).text()).toBe("<h1>Tomorrow</h1>");
+      expect((await fetch(`${url}/${pageId}/style.css`)).status).toBe(404);
+
+      const outcome = await f.pages.publisher.unpublish({ pageId });
+      expect(outcome).toMatchObject({ status: 200, text: "Unpublished “Bake sale”. Its link no longer opens.", card: { state: "unpublished" } });
+      expect(existsSync(join(f.data, "published-pages", pageId))).toBe(false);
+      expect((await fetch(`${url}/${pageId}/`)).status).toBe(404);
+      expect(f.pages.store.get(pageId)).toBeNull();
+      expect(f.cards.every((card) => card.card.state === "unpublished")).toBe(true);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("is listed in Published apps and removed by its Delete", async () => {
+    const f = setup();
+    await listening(f);
+    writeSite(join(f.work, "site"));
+    await f.publish({ path: "site" });
+    const pageId = f.cards[0]!.card.pageId!;
+    const listed = f.pages.listPublishedApps((id) => (id === "bot-1" ? "Pepper" : undefined));
+    expect(listed).toEqual([expect.objectContaining({ id: pageId, title: "Bake sale", url: f.cards[0]!.card.url, bot: { id: "bot-1", name: "Pepper" } })]);
+    expect(await f.pages.deletePublishedApp(pageId)).toMatchObject({ status: 200 });
+    expect(f.pages.listPublishedApps(() => undefined)).toEqual([]);
+    expect(existsSync(join(f.data, "published-pages", pageId))).toBe(false);
+  });
+});
+
 describe("sharing a chat page from its card", () => {
   function route(f: ReturnType<typeof setup>, page: AppPages["page"] = () => ({ ok: true, title: "Pricing", files: [{ path: "index.html", data: Buffer.from("<!DOCTYPE html><h1>Pricing</h1>") }], rev: 2 })) {
     const shown: Array<{ threadId: string; messageId: string; card: PublishedPageCard }> = [];
@@ -352,6 +471,17 @@ describe("sharing a chat page from its card", () => {
     expect(await call("POST", path, {})).toMatchObject({ status: 200, body: { card: { pageId } } });
     expect(f.service.pages.size).toBe(1);
     expect(f.service.minted.map((each) => each.action)).toEqual(["create", "update"]);
+  });
+
+  it("publishes the page's files on this computer when there is no MimirBot account", async () => {
+    const f = setup();
+    const { call, shown } = route(f);
+    const first = await call("POST", "/api/threads/thread-1/messages/m7/app/publish", { rev: 2 }) as { status: number; body: any };
+    expect(first).toMatchObject({ status: 200, body: { ok: true, card: { state: "live", title: "Pricing", local: true } } });
+    expect(first.body.card.url).toMatch(/^http:\/\/127\.0\.0\.1:8798\/[a-z0-9]{32}\/$/);
+    expect(f.service.minted).toEqual([]);
+    expect(readFileSync(join(f.data, "published-pages", first.body.card.pageId, "index.html"), "utf8")).toBe("<!DOCTYPE html><h1>Pricing</h1>");
+    expect(shown).toEqual([{ threadId: "thread-1", messageId: "m7", card: first.body.card }]);
   });
 
   it("publishes a folder page's files beside index.html under the folder's own link", async () => {

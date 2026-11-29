@@ -15,6 +15,10 @@ The route test seeds `published-pages.json` in a temporary data dir and uses `se
 the list is newest first, a deleted bot's page answers with an empty name, Delete calls the pages service and drops the
 row only on 200, a refusal keeps the row and returns the service's message, and an unknown or malformed id answers 404.
 
+`server/published-pages-local.e2e.test.ts` is the no-account path end to end: a scripted bot shows a page, the page
+card's Share publishes it under `DATA_DIR/published-pages/`, the loopback link serves its HTML, the page lists in
+Published apps, and Unpublish removes the files and the link.
+
 The renderer tests cover the loading, empty, list and failed states, the preview frame's sandbox, Copy link/Open, the
 confirmation, a deleted row and a refused delete. `src/lib/published-apps.test.ts` pins the frame to
 `allow-scripts allow-same-origin allow-forms allow-popups` and to `camera 'none'; microphone 'none'; geolocation 'none';
@@ -29,9 +33,13 @@ Start a throwaway instance so none of this touches the person's data:
 node --experimental-strip-types scripts/control-omb.ts launch
 ```
 
-Keep the printed URL and data directory. Either sign this fixture in to a MimirBot account and publish a page with
-`publish_page`, or seed one live record in the fixture's `published-pages.json` (`DATA_DIR` from the launcher) and
-restart the fixture:
+Keep the printed URL and data directory. No MimirBot account is needed: `publish_page` and a chat page's **Share** keep the
+page on this computer under `DATA_DIR/published-pages/<pageId>/` and serve it at
+`http://127.0.0.1:<port>/<pageId>/` (the app server's port + 2), where only this computer can open it. A signed-in
+server still publishes to its account's public link instead.
+
+Either publish a page with `publish_page`, or seed one live record in the fixture's `published-pages.json` (`DATA_DIR`
+from the launcher) and restart the fixture:
 
 ```json
 {

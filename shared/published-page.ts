@@ -7,6 +7,8 @@ export interface PublishedPageCard {
   title: string;
   pageId?: string;
   url?: string;
+  /** Published on this computer (no MimirBot account): the link opens only here. */
+  local?: boolean;
   /** This account's pages and its plan's limit after this publish, as "3 of 5 pages". */
   usage?: { pages: number; limit: number };
   message?: string;

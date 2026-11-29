@@ -169,12 +169,25 @@ describe("a bot's page in the chat", () => {
     expect(fetchMock.mock.calls.some(([path]) => path.includes("/publish"))).toBe(false);
   });
 
-  it("opens Full screen over the chat, points there too, and closes on Escape or after a pick", async () => {
+  it("shows a page published on this computer, with its local link, Copy and Unpublish", async () => {
+    const LOCAL: PublishedPageCard = { state: "live", title: "Pricing", pageId: "a".repeat(32), url: `http://127.0.0.1:8798/${"a".repeat(32)}/`, local: true };
+    await render(row(payload(), LOCAL));
+    expect(card().querySelector("[data-page-link]")?.textContent).toContain(LOCAL.url!);
+    expect(button("Open in new tab", card()).disabled).toBe(false);
+    await click("Open in new tab", card());
+    expect(openExternal).toHaveBeenCalledWith(LOCAL.url);
+  });
+
+  it("opens Full screen over the chat with Share there too, points there too, and closes on Escape or after a pick", async () => {
     await render(row(payload()));
     await click("Full screen", card());
     expect(overlay()?.getAttribute("role")).toBe("dialog");
     expect(wideFrame().style.height).toBe("100%");
     expect(card().querySelector("iframe")).toBeNull();
+    expect(button("Share", overlay()!).disabled).toBe(false);
+    await click("Share", overlay()!);
+    await settle();
+    expect(posts("/app/publish")).toEqual([{ rev: 0 }]);
     await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); });
     expect(overlay()).toBeNull();
     await settle();
