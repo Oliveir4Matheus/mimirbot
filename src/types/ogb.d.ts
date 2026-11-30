@@ -497,6 +497,7 @@ export interface HudHostBridge {
 export interface HudPageBridge {
   softwareRendering?: boolean;
   state(): Promise<import("../../shared/bot-hud").HudSnapshot | null>;
+  alive?(): Promise<boolean>;
   onState(callback: (snapshot: import("../../shared/bot-hud").HudSnapshot) => void): () => void;
   onVisibility(callback: (visible: boolean) => void): () => void;
   onThread(callback: (tail: import("../../shared/bot-hud").HudThreadTail) => void): () => void;

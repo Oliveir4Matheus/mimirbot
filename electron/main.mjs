@@ -2295,6 +2295,8 @@ function createWindow({ deferNavigation = false } = {}) {
     ...windowChromeOptions(process.platform),
     webPreferences: {
       contextIsolation: true,
+      // The HUD is meant for the minimized app: throttled timers would delay its publishes by up to a minute.
+      backgroundThrottling: false,
       preload: path.join(__dirname, "preload.cjs"),
       additionalArguments: [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess),
         ...(app.isPackaged && !desktopRemoteAccess ? ["--omb-company-desktop=1"] : []), `--omb-app-version=${app.getVersion()}`, ...(linuxSoftwareRendering ? [SOFTWARE_RENDERING_ARG] : [])],

@@ -10,6 +10,7 @@ function subscribe(channel, callback) {
 contextBridge.exposeInMainWorld("ogbHud", {
   softwareRendering: process.argv.includes("--omb-software-rendering=1"),
   state: () => ipcRenderer.invoke("hud:state"),
+  alive: () => ipcRenderer.invoke("hud:alive"),
   onState: (callback) => subscribe("hud:state", callback),
   onVisibility: (callback) => subscribe("hud:visibility", callback),
   onThread: (callback) => subscribe("hud:thread", callback),

@@ -36,17 +36,23 @@ export function HudApp() {
   const [visible, setVisible] = useState(true);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // The app window is usually minimized while the HUD is up, and Chromium throttles its timers,
+  // so a missing snapshot does not mean the bridge is gone: ask the main process directly.
+  const lastSeen = useRef(Date.now());
   useEffect(() => {
-    if (!snapshot) return;
-    const age = Date.now() - snapshot.at;
-    if (age >= 15_000) {
-      setStale(true);
-      return;
-    }
-    setStale(false);
-    const timer = setTimeout(() => setStale(true), 15_000 - age);
-    return () => clearTimeout(timer);
-  }, [snapshot?.at]);
+    if (!bridge) return;
+    const check = () => {
+      if (Date.now() - lastSeen.current > 15_000) setStale(true);
+      void bridge.alive?.().then((ok) => {
+        if (!ok) return;
+        lastSeen.current = Date.now();
+        setStale((was) => (was ? false : was));
+      }).catch(() => {});
+    };
+    check();
+    const timer = setInterval(check, 5_000);
+    return () => clearInterval(timer);
+  }, [bridge]);
 
   useEffect(() => {
     const pending = pendingNewChat.current;
@@ -158,6 +164,7 @@ export function HudApp() {
       if (warning?.code === "positioning") showNotice({ kind: "error", message: t("hud.positioning.failed") }, 8_000);
     }) ?? (() => {});
     function applySnapshot(next: HudSnapshot) {
+      lastSeen.current = Date.now();
       setSnapshot(next);
       setLocale(next.locale);
       if (typeof next.advanced === "boolean") setAdvancedModeOverride(next.advanced);
