@@ -41,7 +41,7 @@ const release: Release = {
         },
       ],
       fixes: [
-        "The reconnecting badge no longer shows up with the app minimized: the HUD checks the bridge itself every 5 s, and the app window no longer throttles its timers while minimized.",
+        "The reconnecting badge no longer shows up with the app minimized: while the HUD is visible the main process pushes a 10 s heartbeat, the badge only appears after 25 s of silence, and the app window no longer throttles its timers while minimized.",
         "The model selector sits in the conversation header again, on the line under the name, where the app keeps it.",
         "In the 424 px conversation the model selector moved just above the composer, so the header keeps the bot name and the thread title readable.",
         "The HUD rail has a button under All bots that maximizes the app, with the same glyph the app uses to show the HUD.",
@@ -109,7 +109,7 @@ const release: Release = {
         },
       ],
       fixes: [
-        "O aviso de reconexão não aparece mais com o app minimizado: o HUD verifica a ponte a cada 5 s e a janela do app não estrangula mais os timers enquanto está minimizada.",
+        "O aviso de reconexão não aparece mais com o app minimizado: com o HUD visível o processo principal envia um heartbeat a cada 10 s, o aviso só aparece após 25 s de silêncio e a janela do app não estrangula mais os timers enquanto está minimizada.",
         "O seletor de modelo voltou para o cabeçalho da conversa, na linha abaixo do nome, onde o app mantém.",
         "Na conversa de 424 px o seletor de modelo passou para cima do composer, e o cabeçalho mantém o nome do bot e o título da thread legíveis.",
         "O rail do HUD ganhou um botão abaixo de Todos os bots que maximiza o app, com o mesmo glifo que o app usa para mostrar o HUD.",

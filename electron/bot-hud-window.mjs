@@ -2,6 +2,7 @@ import { hudSurfaceBounds } from "./bot-hud-bounds.mjs";
 import { HUD_WINDOW_TITLE } from "./bot-hud-position.mjs";
 
 const HUD_URL_PATH = "/hud.html";
+const ALIVE_MS = 10_000;
 
 /**
  * Owns the HUD BrowserWindow: flags, bounds, visibility and the IPC targets.
@@ -34,6 +35,7 @@ export function createBotHudWindow({
     warnedPositioning: false,
     overlayTimer: null,
     overlayOpen: false,
+    aliveTimer: null,
   };
 
   const emitVisibility = () => {
@@ -112,6 +114,19 @@ export function createBotHudWindow({
       clearTimeout(state.overlayTimer);
       state.overlayTimer = null;
     }
+  }
+
+  function startAlive() {
+    stopAlive();
+    // A Node timer keeps beating while the app window is minimized; the HUD's own renderer can be throttled.
+    state.aliveTimer = setInterval(() => send("hud:alive"), ALIVE_MS);
+    state.aliveTimer.unref?.();
+  }
+
+  function stopAlive() {
+    if (!state.aliveTimer) return;
+    clearInterval(state.aliveTimer);
+    state.aliveTimer = null;
   }
 
   function applyBounds() {
@@ -204,6 +219,7 @@ export function createBotHudWindow({
     });
     win.on?.("closed", () => {
       if (state.win !== win) return;
+      stopAlive();
       state.win = null;
       state.visible = false;
       emitVisibility();
@@ -243,6 +259,7 @@ export function createBotHudWindow({
       state.visible = true;
       emitVisibility();
     }
+    startAlive();
   }
 
   function show({ focus = false } = {}) {
@@ -274,6 +291,7 @@ export function createBotHudWindow({
   function hide() {
     if (!state.win || state.win.isDestroyed?.()) return;
     clearOverlayTimer();
+    stopAlive();
     if (state.overlayOpen && state.positioner) {
       state.overlayOpen = false;
       void state.positioner.overlay(workArea(), false, anchor());

@@ -36,22 +36,21 @@ export function HudApp() {
   const [visible, setVisible] = useState(true);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The app window is usually minimized while the HUD is up, and Chromium throttles its timers,
-  // so a missing snapshot does not mean the bridge is gone: ask the main process directly.
+  // Data is pushed by the app renderer; the main process pushes a heartbeat every 10 s while the
+  // HUD is visible, so the badge only appears when nothing has crossed the bridge for 25 s.
   const lastSeen = useRef(Date.now());
   useEffect(() => {
     if (!bridge) return;
-    const check = () => {
-      if (Date.now() - lastSeen.current > 15_000) setStale(true);
-      void bridge.alive?.().then((ok) => {
-        if (!ok) return;
-        lastSeen.current = Date.now();
-        setStale((was) => (was ? false : was));
-      }).catch(() => {});
+    const mark = () => {
+      lastSeen.current = Date.now();
+      setStale((was) => (was ? false : was));
     };
-    check();
-    const timer = setInterval(check, 5_000);
-    return () => clearInterval(timer);
+    const offAlive = bridge.onAlive?.(mark) ?? (() => {});
+    mark();
+    const timer = setInterval(() => {
+      if (Date.now() - lastSeen.current > 25_000) setStale(true);
+    }, 5_000);
+    return () => { offAlive(); clearInterval(timer); };
   }, [bridge]);
 
   useEffect(() => {

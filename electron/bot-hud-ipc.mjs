@@ -147,8 +147,6 @@ export function installBotHudIpc({ ipcMain, hud, isLocalSender, getMainContents,
     hud.send("hud:notice", notice);
   });
 
-  ipcMain.handle("hud:alive", (event) => fromHud(event));
-
   ipcMain.handle("hud:state", (event) => {
     if (!fromHud(event)) return null;
     const snapshot = hud.snapshot();
