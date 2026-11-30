@@ -168,34 +168,47 @@ export function HudConversation({
       aria-label={t("hud.conversation.title", { name: bot.name })}
       className="flex h-full w-[360px] max-w-[calc(100vw-72px)] shrink-0 flex-col overflow-visible border-l border-hairline/40 bg-card/98 shadow-[-12px_0_30px_rgba(0,0,0,0.22)]"
     >
-      <header className="flex items-center gap-2 border-b border-hairline/40 px-3 py-2">
-        <span aria-hidden="true" className="shrink-0">
+      <header className="flex items-start gap-2 border-b border-hairline/40 px-3 py-2">
+        <span aria-hidden="true" className="mt-0.5 shrink-0">
           <BotAvatar bot={hudAvatarBot(bot)} state={status === "working" ? "working" : "happy"} size={28} animated={status === "working"} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[12.5px] font-semibold text-ink">{bot.name}</p>
-          <p className="truncate text-[10.5px] text-ink-tertiary">
-            {tail?.title ?? (bot.title || bot.name)} · {t(hudStatusKey(status))}
-          </p>
+          <div className="flex items-center gap-1">
+            <p className="min-w-0 flex-1 truncate text-[12.5px] font-semibold text-ink">{bot.name}</p>
+            <button
+              type="button"
+              onClick={onOpenApp}
+              aria-label={t("hud.conversation.openApp")}
+              title={t("hud.conversation.openApp")}
+              className="grid size-7 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <ArrowUpRight size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t("common.close")}
+              title={t("common.close")}
+              className="grid size-7 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              <X size={15} />
+            </button>
+          </div>
+          <div className="mt-0.5 flex items-center gap-2">
+            <p className="min-w-0 flex-1 truncate text-[10.5px] text-ink-tertiary">
+              {tail?.title ?? (bot.title || bot.name)} · {t(hudStatusKey(status))}
+            </p>
+            <span className="shrink-0">
+              <HudModelPicker
+                bot={bot}
+                threadId={threadId}
+                snapshot={snapshot}
+                onIntent={onIntent}
+                onOpenApp={onOpenApp}
+              />
+            </span>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={onOpenApp}
-          aria-label={t("hud.conversation.openApp")}
-          title={t("hud.conversation.openApp")}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <ArrowUpRight size={15} />
-        </button>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("common.close")}
-          title={t("common.close")}
-          className="grid size-7 shrink-0 place-items-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-        >
-          <X size={15} />
-        </button>
       </header>
 
       <div
@@ -247,15 +260,6 @@ export function HudConversation({
             </button>
           </div>
         )}
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <HudModelPicker
-            bot={bot}
-            threadId={threadId}
-            snapshot={snapshot}
-            onIntent={onIntent}
-            onOpenApp={onOpenApp}
-          />
-        </div>
         <ComposerAttachments
           items={attachments}
           onAdd={(next) => setAttachments((current) => [...current, ...next])}
