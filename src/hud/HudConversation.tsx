@@ -178,15 +178,6 @@ export function HudConversation({
             {tail?.title ?? (bot.title || bot.name)} · {t(hudStatusKey(status))}
           </p>
         </div>
-        <span className="shrink-0">
-          <HudModelPicker
-            bot={bot}
-            threadId={threadId}
-            snapshot={snapshot}
-            onIntent={onIntent}
-            onOpenApp={onOpenApp}
-          />
-        </span>
         <button
           type="button"
           onClick={onOpenApp}
@@ -256,6 +247,15 @@ export function HudConversation({
             </button>
           </div>
         )}
+        <div className="mb-1 flex items-center justify-between gap-2">
+          <HudModelPicker
+            bot={bot}
+            threadId={threadId}
+            snapshot={snapshot}
+            onIntent={onIntent}
+            onOpenApp={onOpenApp}
+          />
+        </div>
         <ComposerAttachments
           items={attachments}
           onAdd={(next) => setAttachments((current) => [...current, ...next])}
