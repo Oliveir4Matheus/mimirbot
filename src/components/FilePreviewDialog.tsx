@@ -1,6 +1,6 @@
-import { useCallback, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useCallback, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import Markdown from "react-markdown";
+import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   Check,
@@ -116,7 +116,7 @@ function PreviewIcon({ format }: { format: PreviewFormat }) {
   );
 }
 
-function ViewTabs({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: Array<{ value: string; label: string }> }) {
+function ViewTabs({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: Array<{ value: string; label: string; disabled?: boolean; title?: string }> }) {
   return (
     <div className="flex items-center gap-1 rounded-[8px] border border-hairline bg-card p-[2px]">
       {labels.map((item) => (
@@ -124,10 +124,12 @@ function ViewTabs({ value, onChange, labels }: { value: string; onChange: (value
           key={item.value}
           type="button"
           aria-pressed={value === item.value}
+          disabled={item.disabled}
+          title={item.title}
           onClick={() => onChange(item.value)}
           className={`rounded-[6px] px-2 py-[3px] text-[11px] transition-colors ${
             value === item.value ? "bg-raised text-ink" : "text-ink-secondary hover:text-ink"
-          }`}
+          } ${item.disabled ? "cursor-not-allowed opacity-40" : ""}`}
         >
           {item.label}
         </button>
@@ -136,35 +138,40 @@ function ViewTabs({ value, onChange, labels }: { value: string; onChange: (value
   );
 }
 
-function MarkdownBody({ text }: { text: string }) {
+/** Drawing a file this long as Markdown would hold up the window, so it opens as source. */
+export const MARKDOWN_RENDER_MAX_CHARS = 128 * 1024;
+
+const MARKDOWN_PLUGINS = [remarkGfm];
+
+const MARKDOWN_COMPONENTS: Components = {
+  h1: ({ children }) => <h1 className="mb-4 text-[26px] font-semibold leading-tight text-ink">{children}</h1>,
+  h2: ({ children }) => <h2 className="mb-3 mt-6 border-b border-hairline pb-2 text-[18px] font-semibold text-ink">{children}</h2>,
+  h3: ({ children }) => <h3 className="mb-2 mt-5 text-[14px] font-semibold text-ink">{children}</h3>,
+  p: ({ children }) => <p className="mb-3">{children}</p>,
+  ul: ({ children }) => <ul className="mb-3 list-disc ps-6">{children}</ul>,
+  ol: ({ children }) => <ol className="mb-3 list-decimal ps-6">{children}</ol>,
+  li: ({ children }) => <li className="mb-1">{children}</li>,
+  blockquote: ({ children }) => <blockquote className="mb-3 border-s-2 border-accent ps-3 text-ink-secondary">{children}</blockquote>,
+  pre: ({ children }) => <pre className="mb-3 overflow-x-auto rounded-[10px] border border-hairline bg-inset p-[15px_17px] text-[12px] leading-[1.7]">{children}</pre>,
+  code: ({ children, className }) => className
+    ? <code className={className}>{children}</code>
+    : <code className="rounded bg-raised px-1 py-0.5 text-[12px] text-accent">{children}</code>,
+  a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" className="text-accent underline decoration-accent/40 hover:decoration-accent">{children}</a>,
+  table: ({ children }) => <div className="mb-3 overflow-x-auto"><table className="w-full border-collapse text-[12px]">{children}</table></div>,
+  th: ({ children }) => <th className="border border-hairline bg-card px-2 py-1.5 text-start font-medium">{children}</th>,
+  td: ({ children }) => <td className="border border-hairline px-2 py-1.5">{children}</td>,
+};
+
+/** The same text parses to the same tree; the dialog's own state (and the store) must not re-parse it. */
+const MarkdownBody = memo(function MarkdownBody({ text }: { text: string }) {
   return (
     <article className="mx-auto w-full max-w-[750px] px-[clamp(19px,4vw,55px)] pt-[31px] pb-[70px] text-[13px] leading-[1.86] text-ink">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          h1: ({ children }) => <h1 className="mb-4 text-[26px] font-semibold leading-tight text-ink">{children}</h1>,
-          h2: ({ children }) => <h2 className="mb-3 mt-6 border-b border-hairline pb-2 text-[18px] font-semibold text-ink">{children}</h2>,
-          h3: ({ children }) => <h3 className="mb-2 mt-5 text-[14px] font-semibold text-ink">{children}</h3>,
-          p: ({ children }) => <p className="mb-3">{children}</p>,
-          ul: ({ children }) => <ul className="mb-3 list-disc ps-6">{children}</ul>,
-          ol: ({ children }) => <ol className="mb-3 list-decimal ps-6">{children}</ol>,
-          li: ({ children }) => <li className="mb-1">{children}</li>,
-          blockquote: ({ children }) => <blockquote className="mb-3 border-s-2 border-accent ps-3 text-ink-secondary">{children}</blockquote>,
-          pre: ({ children }) => <pre className="mb-3 overflow-x-auto rounded-[10px] border border-hairline bg-inset p-[15px_17px] text-[12px] leading-[1.7]">{children}</pre>,
-          code: ({ children, className }) => className
-            ? <code className={className}>{children}</code>
-            : <code className="rounded bg-raised px-1 py-0.5 text-[12px] text-accent">{children}</code>,
-          a: ({ href, children }) => <a href={href} target="_blank" rel="noreferrer" className="text-accent underline decoration-accent/40 hover:decoration-accent">{children}</a>,
-          table: ({ children }) => <div className="mb-3 overflow-x-auto"><table className="w-full border-collapse text-[12px]">{children}</table></div>,
-          th: ({ children }) => <th className="border border-hairline bg-card px-2 py-1.5 text-start font-medium">{children}</th>,
-          td: ({ children }) => <td className="border border-hairline px-2 py-1.5">{children}</td>,
-        }}
-      >
+      <Markdown remarkPlugins={MARKDOWN_PLUGINS} components={MARKDOWN_COMPONENTS}>
         {text}
       </Markdown>
     </article>
   );
-}
+});
 
 function SourceBody({ text }: { text: string }) {
   return (
@@ -281,6 +288,7 @@ export function FilePreviewDialog({
         if (format && isTextPreviewFormat(format)) {
           if (blob.size > textPreviewLimit(format)) throw new PreviewLoadError("tooLarge");
           text = await blob.text();
+          if (format === "md") setView(text.length > MARKDOWN_RENDER_MAX_CHARS ? "source" : "reading");
           if (format === "csv" || format === "tsv") {
             table = await parseTableInWorker(text, tableDelimiter(name) ?? tableDelimiter(path) ?? ",", controller.signal);
           }
@@ -500,6 +508,7 @@ export function FilePreviewDialog({
   const formatStyle = format ? FORMAT_STYLE[format] : null;
   const extension = previewFileExtension(name);
   const hasFooter = format === "md" || format === "html" || format === "text" || format === "json" || format === "csv" || format === "tsv";
+  const markdownTooLarge = format === "md" && (loaded?.text?.length ?? 0) > MARKDOWN_RENDER_MAX_CHARS;
   const table = loaded?.table ?? null;
   const workbook = loaded?.workbook ?? null;
   const activeSheet = workbook?.sheets[Math.min(sheetIndex, Math.max(0, workbook.sheets.length - 1))] ?? null;
@@ -528,7 +537,7 @@ export function FilePreviewDialog({
       );
     }
     if (format === "md") {
-      return view === "source" ? <SourceBody text={loaded?.text ?? ""} /> : <div className="h-full overflow-auto"><MarkdownBody text={loaded?.text ?? ""} /></div>;
+      return view === "source" || markdownTooLarge ? <SourceBody text={loaded?.text ?? ""} /> : <div className="h-full overflow-auto"><MarkdownBody text={loaded?.text ?? ""} /></div>;
     }
     if (format === "html") {
       return view === "source" ? <SourceBody text={loaded?.text ?? ""} /> : <HtmlBody text={loaded?.text ?? ""} name={name} />;
@@ -612,7 +621,7 @@ export function FilePreviewDialog({
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-[5px]">
           {format === "md" && (
             <ViewTabs value={view} onChange={(value) => setView(value as "reading" | "source")} labels={[
-              { value: "reading", label: t("preview.reading") },
+              { value: "reading", label: t("preview.reading"), disabled: markdownTooLarge, title: markdownTooLarge ? t("preview.mdTooLarge") : undefined },
               { value: "source", label: t("preview.source") },
             ]} />
           )}

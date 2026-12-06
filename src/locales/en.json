@@ -6635,6 +6635,7 @@
   "preview.loading": "Opening file…",
   "preview.loadFailed": "Could not open this file. Try again or download the original.",
   "preview.tooLarge": "This file is too large for an in-app preview. Download the original to view it all.",
+  "preview.mdTooLarge": "This Markdown file is large, so it opens as text. Rendering it can freeze the window.",
   "preview.noSheets": "No worksheets found in this file.",
   "preview.unsupported": "This format cannot be previewed here.",
   "preview.unsupportedHint": "Download the original to open it.",
