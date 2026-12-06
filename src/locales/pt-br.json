@@ -6240,6 +6240,7 @@
   "preview.loading": "Abrindo arquivo…",
   "preview.loadFailed": "Não foi possível abrir este arquivo. Tente novamente ou baixe o original.",
   "preview.tooLarge": "Este arquivo é grande demais para uma prévia no app. Baixe o original para ver tudo.",
+  "preview.mdTooLarge": "Este arquivo Markdown é grande, então abre como texto. Renderizá-lo pode travar a janela.",
   "preview.noSheets": "Nenhuma planilha encontrada neste arquivo.",
   "preview.unsupported": "Este formato não pode ser visualizado aqui.",
   "preview.unsupportedHint": "Baixe o original para abri-lo.",
