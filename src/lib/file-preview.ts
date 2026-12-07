@@ -63,6 +63,8 @@ export function isTextPreviewFormat(format: PreviewFormat | null): boolean {
 
 export const TEXT_PREVIEW_MAX_BYTES = 50 * 1024 * 1024;
 export const HTML_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
+/** Drawing an HTML document this long in a frame can hold up the window, so it opens as source. */
+export const HTML_RENDER_MAX_BYTES = 512 * 1024;
 
 export function textPreviewLimit(format: PreviewFormat | null): number {
   return format === "html" ? HTML_PREVIEW_MAX_BYTES : TEXT_PREVIEW_MAX_BYTES;

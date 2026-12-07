@@ -28,7 +28,7 @@ import {
 
 import {
   annotationPrompt,
-  countPdfPages,
+  HTML_RENDER_MAX_BYTES,
   isTextPreviewFormat,
   previewFileExtension,
   previewFileSize,
@@ -42,7 +42,7 @@ import { copyText } from "@/lib/copy-text";
 import { t } from "@/lib/i18n";
 import { capturePreviewRegion, isUsableSelection, normalizeSelection, type SelectionRect } from "@/lib/preview-capture";
 import { tableDelimiter, type TextTable } from "@/lib/table-data";
-import { parseTableInWorker, parseWorkbookInWorker } from "@/lib/preview-workers";
+import { countPdfPagesInWorker, parseTableInWorker, parseWorkbookInWorker } from "@/lib/preview-workers";
 import type { XlsxWorkbook } from "@/lib/xlsx";
 import { StoreContext } from "@/state/store";
 import { canonicalDownloadFilename, requestMessageFile, type MessageAttachmentContext } from "./AttachmentPreview";
@@ -181,7 +181,7 @@ function SourceBody({ text }: { text: string }) {
   );
 }
 
-function HtmlBody({ text, name }: { text: string; name: string }) {
+const HtmlBody = memo(function HtmlBody({ text, name }: { text: string; name: string }) {
   const source = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; media-src data:"><base target="_blank">${text}`;
   return (
     <iframe
@@ -192,7 +192,7 @@ function HtmlBody({ text, name }: { text: string; name: string }) {
       className="h-full w-full border-0 bg-white"
     />
   );
-}
+});
 
 export function FilePreviewDialog({
   path,
@@ -289,6 +289,7 @@ export function FilePreviewDialog({
           if (blob.size > textPreviewLimit(format)) throw new PreviewLoadError("tooLarge");
           text = await blob.text();
           if (format === "md") setView(text.length > MARKDOWN_RENDER_MAX_CHARS ? "source" : "reading");
+          if (format === "html") setView(text.length > HTML_RENDER_MAX_BYTES ? "source" : "preview");
           if (format === "csv" || format === "tsv") {
             table = await parseTableInWorker(text, tableDelimiter(name) ?? tableDelimiter(path) ?? ",", controller.signal);
           }
@@ -296,7 +297,7 @@ export function FilePreviewDialog({
           workbook = await parseWorkbookInWorker(new Uint8Array(await blob.arrayBuffer()), controller.signal);
           if (workbook.sheets.length === 0) throw new PreviewLoadError("noSheets");
         } else if (format === "pdf") {
-          pdfPages = countPdfPages(new Uint8Array(await blob.arrayBuffer()));
+          pdfPages = await countPdfPagesInWorker(blob, controller.signal).catch(() => 1);
           mediaUrl = URL.createObjectURL(blob);
         } else if (format === "mp4" || format === "video" || format === "image" || format === "audio") {
           mediaUrl = URL.createObjectURL(blob);
@@ -509,6 +510,7 @@ export function FilePreviewDialog({
   const extension = previewFileExtension(name);
   const hasFooter = format === "md" || format === "html" || format === "text" || format === "json" || format === "csv" || format === "tsv";
   const markdownTooLarge = format === "md" && (loaded?.text?.length ?? 0) > MARKDOWN_RENDER_MAX_CHARS;
+  const htmlTooLarge = format === "html" && (loaded?.text?.length ?? 0) > HTML_RENDER_MAX_BYTES;
   const table = loaded?.table ?? null;
   const workbook = loaded?.workbook ?? null;
   const activeSheet = workbook?.sheets[Math.min(sheetIndex, Math.max(0, workbook.sheets.length - 1))] ?? null;
@@ -540,7 +542,7 @@ export function FilePreviewDialog({
       return view === "source" || markdownTooLarge ? <SourceBody text={loaded?.text ?? ""} /> : <div className="h-full overflow-auto"><MarkdownBody text={loaded?.text ?? ""} /></div>;
     }
     if (format === "html") {
-      return view === "source" ? <SourceBody text={loaded?.text ?? ""} /> : <HtmlBody text={loaded?.text ?? ""} name={name} />;
+      return view === "source" || htmlTooLarge ? <SourceBody text={loaded?.text ?? ""} /> : <HtmlBody text={loaded?.text ?? ""} name={name} />;
     }
     if (format === "text") {
       return <SourceBody text={loaded?.text ?? ""} />;
@@ -627,7 +629,7 @@ export function FilePreviewDialog({
           )}
           {format === "html" && (
             <ViewTabs value={view} onChange={(value) => setView(value as "reading" | "source")} labels={[
-              { value: "preview", label: t("preview.html.preview") },
+              { value: "preview", label: t("preview.html.preview"), disabled: htmlTooLarge, title: htmlTooLarge ? t("preview.htmlTooLarge") : undefined },
               { value: "source", label: t("preview.source") },
             ]} />
           )}
