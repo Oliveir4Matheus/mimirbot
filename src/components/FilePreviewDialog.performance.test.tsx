@@ -6,16 +6,24 @@ import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setLocale, t } from "@/lib/i18n";
+import { HTML_RENDER_MAX_BYTES } from "@/lib/file-preview";
 import { StoreContext } from "@/state/store";
 import { FilePreviewDialog, MARKDOWN_RENDER_MAX_CHARS } from "./FilePreviewDialog";
 
 const counters = vi.hoisted(() => ({ parses: 0 }));
+const workers = vi.hoisted(() => ({ pages: vi.fn(async () => 7) }));
 
 vi.mock("react-markdown", () => ({
   default: ({ children }: { children: string }) => {
     counters.parses += 1;
     return <div data-markdown>{children}</div>;
   },
+}));
+
+vi.mock("@/lib/preview-workers", () => ({
+  countPdfPagesInWorker: workers.pages,
+  parseTableInWorker: vi.fn(),
+  parseWorkbookInWorker: vi.fn(),
 }));
 
 let host: HTMLDivElement;
@@ -26,11 +34,19 @@ const render = (element: ReactElement): void => {
 };
 
 const markdown = (): HTMLElement | null => document.querySelector<HTMLElement>("[data-markdown]");
-const readingTab = (): HTMLButtonElement | null =>
-  [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === t("preview.reading")) ?? null;
+const tab = (label: string): HTMLButtonElement | null =>
+  [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === label) ?? null;
+const readingTab = (): HTMLButtonElement | null => tab(t("preview.reading"));
 
 beforeEach(() => {
   counters.parses = 0;
+  workers.pages.mockClear();
+  if (typeof URL.createObjectURL !== "function") {
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: () => "blob:preview" });
+  }
+  if (typeof URL.revokeObjectURL !== "function") {
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: () => {} });
+  }
   setLocale("en");
   host = document.createElement("div");
   document.body.append(host);
@@ -101,5 +117,40 @@ describe("FilePreviewDialog Markdown rendering", () => {
     await vi.waitFor(() => expect(markdown()).not.toBeNull());
     expect(document.querySelector("pre")).toBeNull();
     expect(readingTab()?.disabled).toBe(false);
+  });
+});
+
+const previewFile = (format: "html" | "pdf", text: string, name: string): ReactElement => (
+  <FilePreviewDialog
+    path={name}
+    name={name}
+    format={format}
+    load={async () => new Blob([text], { type: format === "html" ? "text/html" : "application/pdf" })}
+    onClose={() => {}}
+  />
+);
+
+describe("FilePreviewDialog HTML rendering", () => {
+  it("opens a large HTML file as source and cannot be switched to preview", async () => {
+    render(previewFile("html", `<p>${"x".repeat(HTML_RENDER_MAX_BYTES)}</p>`, "pagina.html"));
+    await vi.waitFor(() => expect(document.querySelector("pre")?.textContent).toContain("x"));
+    expect(document.querySelector("iframe")).toBeNull();
+    expect(tab(t("preview.html.preview"))?.disabled).toBe(true);
+  });
+
+  it("opens a small HTML file in the frame", async () => {
+    render(previewFile("html", "<h1>Olá</h1>", "pagina.html"));
+    await vi.waitFor(() => expect(document.querySelector("iframe")).not.toBeNull());
+    expect(document.querySelector("pre")).toBeNull();
+    expect(tab(t("preview.html.preview"))?.disabled).toBe(false);
+  });
+});
+
+describe("FilePreviewDialog PDF rendering", () => {
+  it("counts pages off the main thread through the preview worker", async () => {
+    render(previewFile("pdf", "%PDF-1.7\n/Type /Page\n", "paper.pdf"));
+    await vi.waitFor(() => expect(document.body.textContent).toContain("1 / 7"));
+    expect(workers.pages).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("iframe")?.getAttribute("src")).toContain("#page=1");
   });
 });

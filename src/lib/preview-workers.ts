@@ -56,3 +56,30 @@ export function parseWorkbookInWorker(bytes: Uint8Array, signal: AbortSignal): P
     worker.postMessage({ bytes });
   });
 }
+
+/** Page counting walks the whole file; a large PDF must not hold up the window while it does. */
+export function countPdfPagesInWorker(blob: Blob, signal: AbortSignal): Promise<number> {
+  if (signal.aborted) return Promise.reject(abortError());
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./pdf-pages.worker.ts", import.meta.url), { type: "module" });
+    const finish = () => {
+      worker.terminate();
+      signal.removeEventListener("abort", onAbort);
+    };
+    const onAbort = () => {
+      finish();
+      reject(abortError());
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    worker.onmessage = (event: MessageEvent<{ pages?: number; error?: string }>) => {
+      finish();
+      if (event.data.pages !== undefined) resolve(event.data.pages);
+      else reject(new Error(event.data.error ?? "format"));
+    };
+    worker.onerror = () => {
+      finish();
+      reject(new Error("format"));
+    };
+    worker.postMessage({ blob });
+  });
+}
