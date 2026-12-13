@@ -577,7 +577,7 @@ export function FilePreviewDialog({
       const adjustZoom = (delta: number) => setZoom((value) => Math.min(400, Math.max(25, value + delta)));
       return (
         <div
-          className="flex h-full items-center justify-center overflow-auto bg-inset/40 p-4"
+          className="h-full overflow-auto bg-inset/40"
           onWheel={(event) => {
             if (!event.ctrlKey && !event.metaKey) return;
             event.preventDefault();
@@ -585,12 +585,14 @@ export function FilePreviewDialog({
           }}
           onDoubleClick={() => setZoom((value) => value === 100 ? 200 : 100)}
         >
-          <img
-            src={loaded.mediaUrl}
-            alt={name}
-            className={zoom === 100 ? "max-h-full max-w-full object-contain" : "max-w-none object-contain"}
-            style={zoom === 100 ? undefined : { width: `${zoom}%` }}
-          />
+          <div className="flex min-h-full items-center justify-center p-4">
+            <img
+              src={loaded.mediaUrl}
+              alt={name}
+              className={zoom === 100 ? "max-h-full max-w-full object-contain" : "max-w-none object-contain"}
+              style={zoom === 100 ? undefined : { width: `${zoom}%` }}
+            />
+          </div>
         </div>
       );
     }
