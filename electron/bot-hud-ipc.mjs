@@ -128,7 +128,12 @@ export function installBotHudIpc({ ipcMain, hud, isLocalSender, getMainContents,
   ipcMain.on("hud:intent", (event, intent) => {
     if (!fromHud(event)) return fail("hud:intent");
     if (!validHudIntent(intent)) return log("bot hud dropped an invalid intent");
-    if (intent.type === "open-thread" || intent.type === "open-app") focusMain?.();
+    if (intent.type === "open-app") {
+      hud.hide();
+      focusMain?.();
+    } else if (intent.type === "open-thread") {
+      focusMain?.();
+    }
     const contents = getMainContents();
     if (!contents || contents.isDestroyed?.()) return;
     contents.send("hud:intent", intent);

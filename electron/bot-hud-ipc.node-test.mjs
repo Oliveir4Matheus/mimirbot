@@ -24,6 +24,7 @@ function harness() {
     setClickThrough: (enabled) => calls.push(["click-through", enabled]),
     sendThread: (tail) => calls.push(["thread", tail]),
     snapshot: () => ({ v: 1 }),
+    hide: () => calls.push(["hide"]),
   };
   let focused = 0;
   installBotHudIpc({
@@ -54,6 +55,14 @@ test("the HUD's intents are validated and relayed to the main renderer", () => {
   assert.equal(sent.length, 1);
   listeners.get("hud:intent")({ sender: {}, local: true }, { type: "refresh" });
   assert.equal(sent.length, 1);
+});
+
+test("open-app brings the main window forward and hides the HUD", () => {
+  const { listeners, sent, hudContents, focused, calls } = harness();
+  listeners.get("hud:intent")({ sender: hudContents, local: true }, { type: "open-app" });
+  assert.equal(focused(), 1);
+  assert.deepEqual(sent.at(-1), ["hud:intent", { type: "open-app" }]);
+  assert.deepEqual(calls.at(-1), ["hide"]);
 });
 
 test("the main renderer can publish a thread tail but the HUD cannot", () => {
