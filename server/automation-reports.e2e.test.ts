@@ -166,6 +166,14 @@ it("starts every run in a chat of its own by default, leaving the bot's main cha
     expect(destination).toMatchObject({ title: "Inbox watch · Results", unread: true });
     expect(destination.routineRunId).toBeUndefined();
   }
+  s.script([{ key: "quiet", match: [s.header("Quiet watch")], reply: "Checked 14 emails.\nNOTHING NEW" }]);
+  const quiet = await s.runNow(await s.routine("Quiet watch", null));
+  await s.settled(quiet);
+  await s.reported(quiet, "quiet");
+  expect((await s.run(quiet)).resultsThreadId).toBeUndefined();
+  const afterQuiet = await s.savedBot();
+  expect(afterQuiet.tasks.filter((task: any) => task.title === "Inbox watch · Results")).toHaveLength(2);
+  expect(afterQuiet.tasks.some((task: any) => task.title === "Quiet watch · Results")).toBe(false);
 }, 120_000);
 
 it("opens a file a run linked in its report from the chat it reported to", async () => {

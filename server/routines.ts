@@ -573,6 +573,18 @@ export class RoutineManager {
     if (!run) return null;
     if (report) run.report = report;
     else delete run.report;
+    if (report?.state === "quiet" && run.resultsThreadId && run.resultsThreadId !== run.threadId) {
+      const routine = this.routines.find((candidate) => candidate.id === run.routineId);
+      // A chat created for this run alone has nothing to show when the run says nothing new.
+      if (routine?.resultsThreadId !== run.resultsThreadId) {
+        try {
+          this.options.discardResultsThread?.(run.botId, run.resultsThreadId);
+          delete run.resultsThreadId;
+        } catch (error) {
+          console.error("routine: could not discard an empty results chat", error);
+        }
+      }
+    }
     this.save();
     this.emitRun(run);
     return cloneRun(run);
