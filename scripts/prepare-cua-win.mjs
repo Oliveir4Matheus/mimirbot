@@ -21,9 +21,9 @@ const sdkPackage = JSON.parse(await readFile(join(sdkRoot, "package.json"), "utf
 const expectedVersion = String(sdkPackage.version);
 
 const release = {
-  version: "0.62.1",
-  file: "cua-driver-rs-0.62.1-windows-x86_64-binary.zip",
-  sha256: "6fce4254c42dfbf1cbd2d03340da259c5e3cd0d31254907322629c2d89675d9d",
+  version: "0.63.3",
+  file: "cua-driver-rs-0.63.3-windows-x86_64-binary.zip",
+  sha256: "8396507389f65ba446cf49a7680e6019b05cd8f39463711ce3b411664e1fb150",
 };
 
 if (expectedVersion !== release.version) {
