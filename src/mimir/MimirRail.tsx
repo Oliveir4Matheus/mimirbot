@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { HudRailGlyph } from "./hud-icon";
 
 import { LimitWarnings } from "@/components/automations/LimitWarnings";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
@@ -127,7 +128,7 @@ const ICONS = {
   apps: <Glyph><path d="M3.2 10.4 5 4.8h14l1.8 5.6c0 1.6-1.2 2.6-2.6 2.6-1 0-1.8-.5-2.3-1.2-.5.7-1.4 1.2-2.4 1.2s-1.8-.5-2.3-1.2c-.5.7-1.4 1.2-2.3 1.2S7.1 12.5 6.6 11.8c-.5.7-1.3 1.2-2.3 1.2-1.5 0-2.4-1.2-1.1-2.6Z" /><path d="M5 13v7h14v-7M9.2 20v-5h5.6v5" /></Glyph>,
   help: <Glyph strokeWidth={2}><circle cx="12" cy="12" r="9.3" /><path d="M9.6 9.3a2.6 2.6 0 0 1 5.1.6c0 1.8-2.6 2.1-2.6 4.1" /><path d="M12 17.5h.01" strokeWidth={3} /></Glyph>,
   notifications: <Glyph><path d="M6 9.5a6 6 0 0 1 12 0c0 4.6 1.8 6.3 2.3 6.8H3.7c.5-.5 2.3-2.2 2.3-6.8Z" /><path d="M10 19.5a2.1 2.1 0 0 0 4 0" /></Glyph>,
-  hud: <Glyph><rect x="2.8" y="4.2" width="18.4" height="15.6" rx="2.4" /><path d="M15.4 4.6v14.8M18.2 8.2h.01M18.2 12h.01M18.2 15.8h.01" /></Glyph>,
+  hud: <HudRailGlyph />,
   settings: <Glyph><path d="M10 2.8 9.3 5a7 7 0 0 0-1.8 1L5.2 5.4 2.8 9l1.8 1.7a8 8 0 0 0 0 2.5L2.8 15l2.4 3.6 2.3-.7a7 7 0 0 0 1.8 1l.7 2.3h4l.7-2.3a7 7 0 0 0 1.8-1l2.3.7 2.4-3.6-1.8-1.8a8 8 0 0 0 0-2.5l1.8-1.7-2.4-3.6-2.3.6a7 7 0 0 0-1.8-1L14 2.8Z" /><circle cx="12" cy="12" r="3.1" /></Glyph>,
 };
 

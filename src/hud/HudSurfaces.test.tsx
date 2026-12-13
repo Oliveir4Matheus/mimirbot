@@ -67,6 +67,7 @@ describe("HUD surfaces", () => {
         onOpenBot={noop}
         onOpenAll={noop}
         onOpenBell={noop}
+        onOpenApp={noop}
         onCapture={noop}
         onTogglePin={noop}
       />,
@@ -75,6 +76,7 @@ describe("HUD surfaces", () => {
     expect(html).toContain("Notifications (3)");
     expect(html).toContain("disabled");
     expect(html).toContain("Screen capture is not supported on this platform.");
+    expect(html).toContain("Maximize the app");
   });
 
   it("dock shows only that bot's running turn and notifications", () => {

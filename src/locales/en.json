@@ -7547,6 +7547,7 @@
   "hud.rail.bell": "Notifications",
   "hud.rail.capture": "Share a screen capture",
   "hud.rail.allBots": "All bots",
+  "hud.rail.openApp": "Maximize the app",
   "hud.rail.pin": "Keep this panel open",
   "hud.rail.unpin": "Stop keeping this panel open",
   "hud.rail.pinned": "Pinned",

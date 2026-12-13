@@ -107,6 +107,17 @@ describe("HudApp", () => {
     expect(host.textContent).toContain("On Wayland the compositor decides where the HUD sits");
   });
 
+  it("maximizes the app from the rail", async () => {
+    const { HudApp } = await import("./HudApp");
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(<HudApp />); });
+    await flush();
+    await click("Maximize the app");
+    expect(intent).toHaveBeenCalledWith({ type: "open-app" });
+  });
+
   it("turns a typed message into one reply intent", async () => {
     const { HudApp } = await import("./HudApp");
     const host = document.createElement("div");
