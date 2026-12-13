@@ -24,9 +24,9 @@ const dependencyRoot = join(sdkRoot, "..", "..");
 const sdkPackage = JSON.parse(await readFile(join(sdkRoot, "package.json"), "utf8"));
 const expectedVersion = String(sdkPackage.version);
 const release = {
-  version: "0.62.1",
-  file: "cua-driver-rs-0.62.1-darwin-universal-binary.tar.gz",
-  sha256: "05ed121a1c57c83c8af22914e93ea02b1795e5d971b6761deaf6d6edb951f5f8",
+  version: "0.63.3",
+  file: "cua-driver-rs-0.63.3-darwin-universal-binary.tar.gz",
+  sha256: "038a7cc21f11992043e253b1a73aca04eb8669fade40f39ae632c8be2f35fc41",
 };
 if (expectedVersion !== release.version) {
   throw new Error(
