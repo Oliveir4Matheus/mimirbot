@@ -66,6 +66,31 @@ describe("FilePreviewDialog artifact source", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("zooms an image preview from the header controls", async () => {
+    render(
+      <FilePreviewDialog
+        path="foto.png"
+        name="foto.png"
+        format="image"
+        load={async () => new Blob(["png"], { type: "image/png" })}
+        onClose={() => {}}
+      />,
+    );
+    const zoomIn = () => document.querySelector<HTMLButtonElement>(`[aria-label="${t("preview.pdf.zoomIn")}"]`);
+    const zoomOut = () => document.querySelector<HTMLButtonElement>(`[aria-label="${t("preview.pdf.zoomOut")}"]`);
+    expect(zoomIn()).not.toBeNull();
+    expect(zoomOut()).not.toBeNull();
+    flushSync(() => zoomIn()!.click());
+    expect(document.body.textContent).toContain("125%");
+    await vi.waitFor(() => expect(document.querySelector<HTMLImageElement>('img[alt="foto.png"]')).not.toBeNull());
+    expect(document.querySelector<HTMLImageElement>('img[alt="foto.png"]')?.style.width).toBe("125%");
+    flushSync(() => zoomIn()!.click());
+    expect(document.body.textContent).toContain("150%");
+    expect(document.querySelector<HTMLImageElement>('img[alt="foto.png"]')?.style.width).toBe("150%");
+    for (let index = 0; index < 6; index += 1) flushSync(() => zoomOut()!.click());
+    expect(document.body.textContent).toContain("25%");
+  });
+
   it("maps a loader failure onto the viewer's own error state", async () => {
     render(
       <FilePreviewDialog

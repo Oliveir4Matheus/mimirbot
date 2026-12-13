@@ -574,9 +574,23 @@ export function FilePreviewDialog({
       return <video src={loaded.mediaUrl} controls className="h-full w-full bg-[#050608] object-contain" />;
     }
     if (format === "image" && loaded?.mediaUrl) {
+      const adjustZoom = (delta: number) => setZoom((value) => Math.min(400, Math.max(25, value + delta)));
       return (
-        <div className="flex h-full items-center justify-center overflow-auto bg-inset/40 p-4">
-          <img src={loaded.mediaUrl} alt={name} className="max-h-full max-w-full object-contain" />
+        <div
+          className="flex h-full items-center justify-center overflow-auto bg-inset/40 p-4"
+          onWheel={(event) => {
+            if (!event.ctrlKey && !event.metaKey) return;
+            event.preventDefault();
+            adjustZoom(event.deltaY < 0 ? 25 : -25);
+          }}
+          onDoubleClick={() => setZoom((value) => value === 100 ? 200 : 100)}
+        >
+          <img
+            src={loaded.mediaUrl}
+            alt={name}
+            className={zoom === 100 ? "max-h-full max-w-full object-contain" : "max-w-none object-contain"}
+            style={zoom === 100 ? undefined : { width: `${zoom}%` }}
+          />
         </div>
       );
     }
@@ -647,6 +661,17 @@ export function FilePreviewDialog({
                 />
               </label>
             </>
+          )}
+          {format === "image" && (
+            <div className="flex items-center gap-[2px] rounded-[8px] border border-hairline bg-raised p-[2px]">
+              <button type="button" disabled={zoom <= 25} onClick={() => setZoom((value) => Math.max(25, value - 25))} aria-label={t("preview.pdf.zoomOut")} title={t("preview.pdf.zoomOut")} className="flex size-[27px] items-center justify-center rounded-[6px] text-ink hover:bg-raised-hover disabled:opacity-35">
+                <Minus size={14} />
+              </button>
+              <span className="min-w-[39px] text-center font-mono text-[11px] text-ink">{zoom}%</span>
+              <button type="button" disabled={zoom >= 400} onClick={() => setZoom((value) => Math.min(400, value + 25))} aria-label={t("preview.pdf.zoomIn")} title={t("preview.pdf.zoomIn")} className="flex size-[27px] items-center justify-center rounded-[6px] text-ink hover:bg-raised-hover disabled:opacity-35">
+                <Plus size={14} />
+              </button>
+            </div>
           )}
           {format === "pdf" && (
             <div className="flex items-center gap-[2px] rounded-[8px] border border-hairline bg-raised p-[2px]">
