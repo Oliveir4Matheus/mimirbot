@@ -74,7 +74,7 @@ describe("MimirBot keeps an eye on the day, hidden from the sidebar", () => {
     vi.restoreAllMocks();
   });
 
-  const messages = async () => (await api("GET", `/api/threads/${chief.threadId}/messages?limit=200`)).messages as any[];
+  const messages = async (threadId = chief.threadId) => (await api("GET", `/api/threads/${threadId}/messages?limit=200`)).messages as any[];
   const runs = async () => (await api("GET", "/api/routines")).runs as any[];
   const brief = async () => (await messages()).findLast((message) => message.kind === "widget" && message.serverCard && message.widget.root.title === "Your brief");
   const runNow = async () => (await api("POST", `/api/routines/${watch.id}/run`, undefined, 201)).run;
@@ -175,7 +175,10 @@ describe("MimirBot keeps an eye on the day, hidden from the sidebar", () => {
     const dump = JSON.parse(readFileSync(fixture.fixtureDumpPath, "utf8"));
     expect(dump.argv[dump.argv.indexOf("--permission-mode") + 1]).not.toBe("default");
     expect(String(dump.systemPrompt)).toContain("MEMORY.md");
-    await expect.poll(async () => (await messages()).some((message) => message.automation?.runId === run.id && message.text === "hello from fake claude"), { timeout: 10_000 }).toBe(true);
+    const finished = (await runs()).find((candidate: any) => candidate.id === run.id);
+    expect(finished.resultsThreadId).not.toBe(chief.threadId);
+    await expect.poll(async () => (await messages(finished.resultsThreadId)).some((message) => message.automation?.runId === run.id && message.text === "hello from fake claude"), { timeout: 10_000 }).toBe(true);
+    expect((await messages()).some((message) => message.automation?.runId === run.id)).toBe(false);
   });
 
   it("the brief follows the language set in Settings", async () => {

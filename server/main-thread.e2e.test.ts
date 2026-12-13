@@ -78,6 +78,7 @@ it("stamps askedAt where a person writes, never for a routine, a webhook, start_
     const { routine } = await api("POST", "/api/routines", {
       name: "Morning report", prompt: "Report this run's state.", botId: bot.id, enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
+      resultsThreadId: first,
     }, 201);
     const { run } = await api("POST", `/api/routines/${routine.id}/run`, undefined, 201);
     const routineThread = await finished((candidate) => candidate.id === run.id);

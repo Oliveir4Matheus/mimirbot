@@ -12,9 +12,13 @@ export function resolveRoutineResultsThread(
 ): string | undefined {
   if (routine.target !== "bot" || !resolve) return routine.resultsThreadId;
   const destination = resolve({ ...routine, sourceThreadId }, false);
+  const fresh = destination?.fresh === true;
   const own = destination?.main ? undefined : destination?.threadId;
-  if (own !== routine.resultsThreadId) {
-    if (own) allocations.push({ botId: routine.botId, threadId: own });
+  if (own && (fresh || own !== routine.resultsThreadId)) allocations.push({ botId: routine.botId, threadId: own });
+  if (fresh && routine.resultsThreadId !== undefined) {
+    delete routine.resultsThreadId;
+    routine.updatedAt = Math.max(now, routine.updatedAt + 1);
+  } else if (!fresh && own !== routine.resultsThreadId) {
     if (own) routine.resultsThreadId = own;
     else delete routine.resultsThreadId;
     routine.updatedAt = Math.max(now, routine.updatedAt + 1);

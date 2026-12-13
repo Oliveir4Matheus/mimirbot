@@ -52,9 +52,10 @@ async function server(env: NodeJS.ProcessEnv = {}) {
   const lines = async (threadId = main) => (await messages(threadId)).filter((message) => message.automation);
   const runs = async () => (await api("GET", "/api/routines")).runs as any[];
   const run = async (id: string) => (await runs()).find((candidate) => candidate.id === id);
-  const routine = async (name: string) => (await api("POST", "/api/routines", {
+  const routine = async (name: string, resultsThreadId: string | null = main) => (await api("POST", "/api/routines", {
     name, prompt: `Do the ${name} check.`, botId: bot.id, enabled: false,
     schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
+    ...(resultsThreadId === null ? {} : { resultsThreadId }),
   }, 201)).routine.id as string;
   const runNow = async (routineId: string) => (await api("POST", `/api/routines/${routineId}/run`, undefined, 201)).run.id as string;
   const settled = (id: string, status = "completed") => expect.poll(async () => (await run(id))?.status, { timeout: 30_000 }).toBe(status);
@@ -133,6 +134,38 @@ it("reports each run into the main chat as the bot's own line, writes nothing fo
   const transcript = await s.messages(all[1].threadId);
   expect(transcript.find((message) => message.role === "user")?.text).toContain(s.header("Inbox watch"));
   expect(transcript.findLast((message) => message.role === "bot" && message.kind === "text")?.text).toBe("Acme replied: they need the invoice by Friday.");
+}, 120_000);
+
+it("starts every run in a chat of its own by default, leaving the bot's main chat alone", async () => {
+  const s = await server();
+  s.script([
+    { key: "first", match: [s.header("Inbox watch")], reply: "Report from the run." },
+    { key: "second", match: [s.header("Inbox watch")], reply: "Report from the run." },
+  ]);
+  const routineId = await s.routine("Inbox watch", null);
+  const ids = [await s.runNow(routineId), await s.runNow(routineId)];
+  for (const [index, id] of ids.entries()) {
+    await s.settled(id);
+    await s.reported(id, "posted");
+    const run = await s.run(id);
+    expect(run.resultsThreadId).toBeTruthy();
+    expect(run.resultsThreadId).not.toBe(s.main);
+    expect(run.resultsThreadId).not.toBe(run.threadId);
+    if (index > 0) expect(run.resultsThreadId).not.toBe((await s.run(ids[0])).resultsThreadId);
+    const report = (await s.messages(run.resultsThreadId)).filter((message: any) => message.automation?.runId === id);
+    expect(report).toEqual([expect.objectContaining({
+      role: "bot", kind: "text", text: "Report from the run.",
+      automation: expect.objectContaining({ name: "Inbox watch", executionThreadId: run.threadId }),
+    })]);
+  }
+  expect((await s.messages(s.main)).some((message: any) => message.automation)).toBe(false);
+  const saved = await s.savedBot();
+  for (const id of ids) {
+    const run = await s.run(id);
+    const destination = saved.tasks.find((task: any) => task.threadId === run.resultsThreadId);
+    expect(destination).toMatchObject({ title: "Inbox watch · Results", unread: true });
+    expect(destination.routineRunId).toBeUndefined();
+  }
 }, 120_000);
 
 it("opens a file a run linked in its report from the chat it reported to", async () => {
@@ -398,6 +431,7 @@ it("tells the main chat about a run missed while the computer was off, which has
     const { routine } = await api("POST", "/api/routines", {
       name: "Inbox watch", prompt: "Do the Inbox watch check.", botId: bot.id,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
+      resultsThreadId: main,
     });
     await restartable.stop();
     const file = join(restartable.dataDir, "routines.json");

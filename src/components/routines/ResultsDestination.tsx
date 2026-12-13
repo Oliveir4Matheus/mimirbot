@@ -18,7 +18,7 @@ export function ResultsDestination({ bot, value, allowCurrent = false, onChange 
     <Select className="w-full" id={id} aria-describedby={`${id}-help`} disabled={!bot} value={value ?? (value === null ? "new" : "current")}
       onChange={(event) => onChange(event.target.value === "new" ? null : event.target.value === "current" ? undefined : event.target.value)}>
       {allowCurrent && <option value="current">{t("routines.results.keep")}</option>}
-      <option value="new">{t("routines.results.main")}</option>
+      <option value="new">{t("routines.results.eachRun")}</option>
       {selectedMissing && <option value={value!} disabled>{t("routines.results.unavailable")}</option>}
       {groups.map((group) => {
         const members = tasks.filter((task) => group.id ? task.projectId === group.id : !bot?.projects?.some((project) => project.id === task.projectId));
@@ -27,6 +27,6 @@ export function ResultsDestination({ bot, value, allowCurrent = false, onChange 
         </optgroup> : null;
       })}
     </Select>
-    <p id={`${id}-help`} className="text-[11px] leading-relaxed text-ink-secondary">{t("routines.results.mainHelp")}</p>
+    <p id={`${id}-help`} className="text-[11px] leading-relaxed text-ink-secondary">{t(typeof value === "string" ? "routines.results.threadHelp" : "routines.results.eachRunHelp")}</p>
   </div>;
 }

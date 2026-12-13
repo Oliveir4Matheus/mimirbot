@@ -24,21 +24,28 @@ function legacyResultsThread(routineName: string, task: TaskRecord): boolean {
 
 export function createAutomationDestinations(deps: AutomationDestinationDeps) {
   const { store, cloud } = deps;
-  const chatOfItsOwn = (botId: string, name: string, person: string) => {
+  const chatOfItsOwn = (botId: string, name: string, person?: string) => {
     const threadId = store.createTask(botId, `${name} · Results`, false)?.threadId;
-    if (threadId) cloud?.opened(threadId, person);
+    if (threadId && person) cloud?.opened(threadId, person);
     return threadId;
   };
   return {
-    routine(routine: Routine, forceNew: boolean): { threadId: string; main?: true } | undefined {
+    routine(routine: Routine, forceNew: boolean): { threadId: string; main?: true; fresh?: true } | undefined {
       const bot = store.bot(routine.botId);
       const chosen = !forceNew && routine.resultsThreadId && bot && !bot.hidden ? store.taskByThread(bot.id, routine.resultsThreadId) : undefined;
       const opener = cloud?.opener(routine.id);
       const main = bot && !bot.hidden ? deps.mainThread(bot.id) : undefined;
       const mainAllowed = main && (!cloud || opener === cloud.owner);
       if (chosen && !chosen.routineRunId && !(mainAllowed && legacyResultsThread(routine.name, chosen))) return { threadId: chosen.threadId };
+      // A local automation's default is a chat of its own for every run. The brief keeps the chat it edits in place,
+      // and a limit-reset routine continues the conversation that hit the limit.
+      const keepsItsChat = routine.deliver === "brief" || routine.schedule.type === "limit_reset";
+      if (!cloud && !keepsItsChat) {
+        const threadId = bot && !bot.hidden ? chatOfItsOwn(routine.botId, routine.name) : undefined;
+        return threadId ? { threadId, fresh: true } : undefined;
+      }
       if (mainAllowed) return { threadId: main, main: true };
-      const threadId = cloud ? chatOfItsOwn(routine.botId, routine.name, opener!) : undefined;
+      const threadId = cloud && opener ? chatOfItsOwn(routine.botId, routine.name, opener) : undefined;
       return threadId ? { threadId } : undefined;
     },
     event({ webhookId, webhookName, botId }: { webhookId: string; webhookName: string; botId: string }): string | undefined {

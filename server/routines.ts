@@ -229,7 +229,7 @@ export interface RoutineManagerOptions {
   joinConversation?: (run: RoutineRun) => string | null;
   createGoalTask?: (groupId: string, title: string) => { threadId: string } | null;
   isResultsThread?: (botId: string, threadId: string) => boolean;
-  resolveResultsThread?: (routine: Routine, forceNew: boolean) => { threadId: string; main?: true } | undefined;
+  resolveResultsThread?: (routine: Routine, forceNew: boolean) => { threadId: string; main?: true; fresh?: true } | undefined;
   eventResultsThread?: (event: { webhookId: string; webhookName: string; botId: string }) => string | undefined;
   frozenResultsThread?: (botId: string, threadId: string) => boolean;
   discardResultsThread?: (botId: string, threadId: string) => void;
@@ -1613,21 +1613,17 @@ export class RoutineManager {
     }
   }
 
-  private applyResultsInput(routine: Routine, value: RoutineInput["resultsThreadId"]) {
+  private applyResultsInput(routine: Routine, value: RoutineInput["resultsThreadId"]): (() => void) | undefined {
     if (routine.target !== "bot") {
       if (value != null) throw Object.assign(new Error("Results threads are only available for bot routines"), { status: 400 });
       delete routine.resultsThreadId;
-      return;
+      return undefined;
     }
-    if (value === undefined) return;
+    if (value === undefined) return undefined;
     if (value === null) {
-      const destination = this.options.resolveResultsThread?.(routine, true);
-      if (!destination || destination.main) {
-        delete routine.resultsThreadId;
-        return;
-      }
-      routine.resultsThreadId = destination.threadId;
-      return () => this.options.discardResultsThread?.(routine.botId, destination.threadId);
+      // The default: a new results chat for every run, never one created here for the routine to reuse.
+      delete routine.resultsThreadId;
+      return undefined;
     }
     if (typeof value !== "string" || !value.trim() || !this.options.isResultsThread?.(routine.botId, value.trim())) {
       throw Object.assign(new Error("Choose a visible results thread belonging to this bot"), { status: 400 });

@@ -35,6 +35,7 @@ it("reports every run into the bot's main thread while fresh executions, approva
     const { routine } = await api("POST", "/api/routines", {
       name: "Persistent report", prompt: "Report this run's state.", botId: bot.id, enabled: false,
       schedule: { type: "interval", everyMinutes: 60, anchorAt: Date.now() + 3_600_000 },
+      resultsThreadId: originalThread,
     }, 201);
     const completed: any[] = [];
     for (let index = 0; index < 2; index++) {
@@ -86,11 +87,12 @@ it("reports every run into the bot's main thread while fresh executions, approva
     const { task: legacy } = await api("POST", `/api/bots/${bot.id}/tasks`, { title: "Retained destination · Results" }, 201);
     await api("PATCH", `/api/routines/${routine.id}`, { resultsThreadId: legacy.threadId });
     const { run: moved } = await api("POST", `/api/routines/${routine.id}/run`, undefined, 201);
-    expect(moved.resultsThreadId).toBe(live);
+    expect(moved.resultsThreadId).not.toBe(live);
+    expect(moved.resultsThreadId).not.toBe(legacy.threadId);
     await expect.poll(async () => (await runState(moved.id))?.status, { timeout: 15_000 }).toBe("completed");
     expect((await api("GET", "/api/routines")).routines.find((candidate: any) => candidate.id === routine.id).resultsThreadId).toBeUndefined();
     expect((await currentBot()).tasks.some((task: any) => task.threadId === legacy.threadId)).toBe(true);
-    expect((await messages(live)).filter((message) => message.automation)).toHaveLength(1);
+    expect((await messages(live)).filter((message) => message.automation)).toHaveLength(0);
     expect((await messages(originalThread)).filter((message) => message.automation)).toHaveLength(2);
     await api("PATCH", `/api/routines/${routine.id}`, { resultsThreadId: dedicated });
 
@@ -132,12 +134,13 @@ it("reports every run into the bot's main thread while fresh executions, approva
     writeFileSync(gate, "complete the isolated turn");
     await expect.poll(async () => (await runState(pending.id))?.status, { timeout: 15_000 }).toBe("completed");
     const { run: replacement } = await api("POST", `/api/routines/${routine.id}/run`, undefined, 201);
-    expect(replacement.resultsThreadId).toBe(live);
+    expect(replacement.resultsThreadId).not.toBe(live);
+    expect(replacement.resultsThreadId).not.toBe(dedicated);
     await expect.poll(async () => (await runState(replacement.id))?.status, { timeout: 15_000 }).toBe("completed");
     expect((await currentBot()).tasks.some((task: any) => task.threadId === dedicated)).toBe(false);
-    await expect.poll(async () => (await messages(live)).find((message) => message.automation?.runId === replacement.id)?.automation, { timeout: 15_000 })
+    await expect.poll(async () => (await messages(replacement.resultsThreadId)).find((message) => message.automation?.runId === replacement.id)?.automation, { timeout: 15_000 })
       .toMatchObject({ executionThreadId: (await runState(replacement.id)).threadId });
-    expect((await currentBot()).tasks.some((task: any) => task.title.endsWith("· Results") && task.threadId !== legacy.threadId)).toBe(false);
+    expect((await currentBot()).tasks.some((task: any) => task.title.endsWith("· Results") && task.threadId !== legacy.threadId)).toBe(true);
     evidence.push({ reports, final: await api("GET", "/api/routines"), bot: await currentBot(), fallback });
   } finally {
     broker?.destroy();
@@ -148,7 +151,7 @@ it("reports every run into the bot's main thread while fresh executions, approva
   }
 }, 90_000);
 
-it("reports a routine made in a chat into that chat once the person writes there, not the bot's first thread or a new results thread", async () => {
+it("starts a routine made in a chat in a new chat of its own", async () => {
   const fixture = await launchVerificationServer(process.env, undefined, undefined, undefined, undefined, { scripted: true });
   const evidence: unknown[] = [{ fixture: fixture.info }];
   const planPath = join(fixture.info.dataDir, "room-plan.json");
@@ -185,19 +188,22 @@ it("reports a routine made in a chat into that chat once the person writes there
     expect(definition.sourceThreadId).toBe(chat);
 
     const { run } = await api("POST", `/api/routines/${routineId}/run`, undefined, 201);
-    expect(run.resultsThreadId).toBe(chat);
+    expect(run.resultsThreadId).not.toBe(chat);
+    expect(run.resultsThreadId).not.toBe(first);
     await expect.poll(async () => (await api("GET", "/api/routines")).runs.find((candidate: any) => candidate.id === run.id)?.status, { timeout: 20_000 }).toBe("completed");
     const finished = (await api("GET", "/api/routines")).runs.find((candidate: any) => candidate.id === run.id);
-    // The chat that made it keeps its one trigger card, and the run's reply lands there as the bot's own line.
+    // The chat that made it keeps its one trigger card; the run's reply lands in a chat of its own.
     expect((await messages(chat)).some((message) => message.routineRun?.runId === run.id)).toBe(false);
-    await expect.poll(async () => (await messages(chat)).filter((message) => message.automation?.runId === run.id).map((message) => message.text), { timeout: 15_000 })
+    const destination = finished.resultsThreadId as string;
+    await expect.poll(async () => (await messages(destination)).filter((message) => message.automation?.runId === run.id).map((message) => message.text), { timeout: 15_000 })
       .toEqual(["Fresh chat report"]);
+    expect((await messages(chat)).filter((message) => message.automation?.runId === run.id)).toEqual([]);
     expect((await messages(chat)).filter((message) => message.card?.routineRequest?.resultId === routineId)).toHaveLength(1);
     expect((await messages(first)).some((message) => message.kind === "routine.run" || message.automation)).toBe(false);
     const saved = (await api("GET", "/api/bots")).bots.find((candidate: any) => candidate.id === bot.id);
     expect(saved.tasks.filter((candidate: any) => !candidate.routineRunId).map((candidate: any) => candidate.threadId).sort())
-      .toEqual([first, chat].sort());
-    expect(saved.tasks.find((candidate: any) => candidate.threadId === chat).unread).toBe(true);
+      .toEqual([first, chat, destination].sort());
+    expect(saved.tasks.find((candidate: any) => candidate.threadId === destination)).toMatchObject({ title: "Chat report · Results", unread: true });
     expect(saved.tasks.find((candidate: any) => candidate.threadId === finished.threadId)).toMatchObject({ routineRunId: run.id });
     evidence.push({ run: finished, bot: saved, main: await messages(chat) });
   } finally {
@@ -261,7 +267,7 @@ async function resultsFixture() {
   return { api, control, messages, savedBot, destination, routine, report, restart, close };
 }
 
-it("reports into the conversation the person is in, the one a bot with hidden threads opens, after they used threads", async () => {
+it("starts each scheduled run in a new chat even after the person used threads", async () => {
   const f = await resultsFixture();
   try {
     const { bot } = await f.control("new-bot", "--name", "Hidden threads");
@@ -269,13 +275,19 @@ it("reports into the conversation the person is in, the one a bot with hidden th
     const { task } = await f.api("POST", `/api/bots/${bot.id}/tasks`, { title: "Later chat" }, 201);
     const live = task.threadId as string;
     const routine = await f.routine(bot.id);
-    expect(await f.report(routine)).toBe(live);
+    const firstDestination = await f.report(routine);
+    expect(firstDestination).not.toBe(live);
+    expect(firstDestination).not.toBe(oldest);
     await f.control("send", "--bot", bot.id, "--task", live, "--text", "Good morning.");
     expect((await f.control("wait", "--bot", bot.id, "--task", live, "--timeout", "20")).status).toBe("settled");
     await f.api("POST", `/api/bots/${bot.id}/tasks/${oldest}?messages=0`);
-    expect(await f.report(routine)).toBe(live);
-    expect((await f.messages(live)).filter((message) => message.automation)).toHaveLength(2);
+    const secondDestination = await f.report(routine);
+    expect(secondDestination).not.toBe(live);
+    expect(secondDestination).not.toBe(firstDestination);
+    expect((await f.messages(live)).filter((message) => message.automation)).toHaveLength(0);
     expect((await f.messages(oldest)).some((message) => message.automation)).toBe(false);
+    expect((await f.messages(firstDestination)).filter((message) => message.automation)).toHaveLength(1);
+    expect((await f.messages(secondDestination)).filter((message) => message.automation)).toHaveLength(1);
     const saved = await f.savedBot(bot.id);
     expect(saved.threadId).toBe(oldest);
     expect(saved.tasks.find((candidate: any) => candidate.threadId === live).unread).toBe(true);
@@ -286,7 +298,7 @@ it("reports into the conversation the person is in, the one a bot with hidden th
   }
 }, 90_000);
 
-it("after the upgrade, reports into and opens the conversation the person last wrote in before it, not the one left selected", async () => {
+it("after the upgrade, starts the next run in a new chat instead of opening the conversation left selected", async () => {
   const f = await resultsFixture();
   try {
     const { bot } = await f.control("new-bot", "--name", "Upgraded");
@@ -309,7 +321,9 @@ it("after the upgrade, reports into and opens the conversation the person last w
     const saved = await f.savedBot(bot.id);
     expect(saved.threadId).toBe(oldest);
     expect(saved.mainThreadId).toBe(theirs);
-    expect(await f.report(routine)).toBe(theirs);
+    const destination = await f.report(routine);
+    expect(destination).not.toBe(theirs);
+    expect(destination).not.toBe(oldest);
   } finally {
     await f.close();
   }
@@ -333,9 +347,9 @@ it("clears the oldest thread v0.1.98 to v0.1.107 saved as a routine's destinatio
       file.routines.find((candidate: any) => candidate.id === tidiedRoutine).resultsThreadId = archived;
     });
     expect(await f.destination(routine)).toBeUndefined();
-    expect(await f.report(routine)).toBe(task.threadId);
+    expect(await f.report(routine)).not.toBe(task.threadId);
     expect(await f.destination(tidiedRoutine)).toBeUndefined();
-    expect(await f.report(tidiedRoutine)).toBe(kept.threadId);
+    expect(await f.report(tidiedRoutine)).not.toBe(kept.threadId);
     expect((await f.api("PATCH", `/api/routines/${routine}`, { resultsThreadId: oldest })).routine.resultsThreadId).toBe(oldest);
     await f.restart();
     expect(await f.destination(routine)).toBe(oldest);
