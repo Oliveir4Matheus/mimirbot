@@ -1,5 +1,5 @@
-// What Cua Driver 0.63.3 lists: on macOS its own `cua-driver list-tools` (63 tools), on Windows (63) and Linux (66) the
-// generated MCP reference of tag cua-driver-rs-v0.63.3 (scripts/docs-generators/cli-specs), which matches the macOS binary
+// What Cua Driver 0.81.1 lists: on macOS its own `cua-driver list-tools` (63 tools), on Windows (63) and Linux (66) the
+// generated MCP reference of tag cua-driver-rs-v0.81.1 (scripts/docs-generators/cli-specs), which matches the macOS binary
 // tool for tool; and stdio MCP servers that list synthetic tools by name, for turns shaped like a real one.
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

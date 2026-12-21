@@ -54,7 +54,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
     expect(result.stderr).toContain(
       `ARGS:exec -i -u cua -e HOME=/home/cua -e DISPLAY=:1 -e CUA_DRIVER_INSTALL_CHANNEL=python_package ` +
         `-e CUA_DRIVER_RS_TELEMETRY_ENABLED=0 ${CONTAINER} ` +
-        `${CUA_EXECUTABLE} mcp --socket ${CUA_SOCKET}`,
+        `${CUA_EXECUTABLE} mcp --legacy-mcp --socket ${CUA_SOCKET}`,
     );
   });
 
@@ -108,7 +108,7 @@ posixOnly("Local VM Cua MCP bridge", () => {
     expect(result.stderr).toContain(
       `ARGS:exec -i -u cua -e HOME=/home/cua -e DISPLAY=:1 -e CUA_DRIVER_INSTALL_CHANNEL=python_package ` +
         `-e CUA_DRIVER_RS_TELEMETRY_ENABLED=0 ${CONTAINER} ` +
-        `${CUA_EXECUTABLE} mcp --socket ${CUA_SOCKET}`,
+        `${CUA_EXECUTABLE} mcp --legacy-mcp --socket ${CUA_SOCKET}`,
     );
   });
   it("never hands an engine an error result that carries a screenshot", async () => {

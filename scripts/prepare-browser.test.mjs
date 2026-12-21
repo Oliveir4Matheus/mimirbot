@@ -13,19 +13,19 @@ afterEach(() => { vi.unstubAllGlobals(); for (const root of fixtures.splice(0)) 
 
 describe("pinned desktop browser preparation", () => {
   it("pins the exact headless vendor archives for only shipped targets", () => {
-    expect(CHROME_VERSION).toBe("158.0.8127.88");
+    expect(CHROME_VERSION).toBe("159.0.8154.112");
     expect(SUPPORTED_BROWSER_TARGETS).toEqual(["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"]);
     const pins = {
-      "darwin-arm64": [105060087, "69320f6869c4defbbdac8b8fa83aef65dc63975e83bbd06899b75dbea5c464b3"],
-      "darwin-x64": [112314759, "dc1ac31965cb2ec7794aed8c66127aceea304ae15353cd56fc4b8bde44091548"],
-      "linux-arm64": [129942265, "9f89b7ef6574e4bbf6ddda9f17f1fab5626e93d6f7d852653232d0d3554df975"],
-      "linux-x64": [132091593, "63401333cc587645bfaeea7f0c90958b327d249251e23954a47f30112ca23d5b"],
-      "win32-x64": [127879225, "e935ea2d4633495b5e9ab7bc66bcd982806329c0ee9ecbafc1ac9596a3b34cdb"],
+      "darwin-arm64": [105866992, "8f64b835cbc04ab0a6f6cf014fcf5b1acd97bc386045e96d5e3d8fddc9714a54"],
+      "darwin-x64": [112225692, "07deeee4d25bd2e561f7c5c215dd777e0d691f2088956f73d473323a8d3075a8"],
+      "linux-arm64": [130065932, "c9133d3f2ab193c266b6b5611e65d30813c8168896e15d00440df4030757bd00"],
+      "linux-x64": [131970436, "698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802"],
+      "win32-x64": [130120919, "7ad3b156ffc0c19e6cb6ecb2767c00b4d97496425d1792688e1a98bed58e8ccd"],
     };
     for (const target of SUPPORTED_BROWSER_TARGETS) {
       const spec = browserBundleSpec(target);
       expect([spec.chrome.bytes, spec.chrome.sha256]).toEqual(pins[target]);
-      expect(spec.chrome.url).toMatch(/^https:\/\/storage.googleapis.com\/chrome-for-testing-public\/158\.0\.8127\.88\/[^/]+\/chrome-headless-shell-[^/]+\.zip$/);
+      expect(spec.chrome.url).toMatch(/^https:\/\/storage.googleapis.com\/chrome-for-testing-public\/159\.0\.8154\.112\/[^/]+\/chrome-headless-shell-[^/]+\.zip$/);
       const [platform, arch] = target.split("-");
       const engine = resolveAgentBrowserReleaseAsset(platform, arch);
       expect(spec.engine).toMatchObject({ bytes: engine.bytes, sha256: engine.sha256, asset: engine.asset });

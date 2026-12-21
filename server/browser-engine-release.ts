@@ -1,6 +1,6 @@
-// Digests computed from the official GitHub assets on 2026-09-08, except the versioned Windows vendor build; update pins
-// only through a reviewed native end-to-end run. The Dockerfile keeps the official Linux version.
-export const AGENT_BROWSER_VERSION = "0.37.0";
+// Digests computed from the official GitHub assets on 2026-12-20; update pins only through a reviewed native
+// end-to-end run. The Dockerfile keeps the official Linux version.
+export const AGENT_BROWSER_VERSION = "0.45.1";
 
 export interface AgentBrowserReleaseAsset {
   /** `<platform>-<arch>`; Linux adds `-musl` on Alpine-style systems. */
@@ -17,39 +17,31 @@ export interface AgentBrowserReleaseAsset {
 const RELEASES = new Map<string, AgentBrowserReleaseAsset>([
   [
     "darwin-arm64",
-    { target: "darwin-arm64", asset: "agent-browser-darwin-arm64", sha256: "da5a2b4ef7be8ba279b1258c542c33877f480b1951d0d94de607fc1528edd380", bytes: 12429360 },
+    { target: "darwin-arm64", asset: "agent-browser-darwin-arm64", sha256: "2d066f18d715ef7e89eb5bd4026cd2a266e9532c9e1dcd07fe018bdf87183fc7", bytes: 22435504 },
   ],
   [
     "darwin-x64",
-    { target: "darwin-x64", asset: "agent-browser-darwin-x64", sha256: "f402c96350ffd2adc68d0e5e4d83aa49cf7735fef29882a8866be36cc2fc67e9", bytes: 13588296 },
+    { target: "darwin-x64", asset: "agent-browser-darwin-x64", sha256: "8bedfd15ffc822f171ea835272d2afb0524489ecbf1204ea4d52d8c8dcf17e7b", bytes: 24859704 },
   ],
   [
     "linux-arm64",
-    { target: "linux-arm64", asset: "agent-browser-linux-arm64", sha256: "0315a8c4f7bf167cc5fd5eeaea79009b0e6b5d2ae8b3057bf6f96be978483426", bytes: 12507840 },
+    { target: "linux-arm64", asset: "agent-browser-linux-arm64", sha256: "dfb777dc8730ed24ddbb9f832265307d3027c302660a04bd6c83f60fc7dc78c3", bytes: 22664632 },
   ],
   [
     "linux-musl-arm64",
-    { target: "linux-musl-arm64", asset: "agent-browser-linux-musl-arm64", sha256: "db67c0e84e0668c052c2cbdca325c57f896e309c3723755dcdd65b700f8a2b52", bytes: 12369352 },
+    { target: "linux-musl-arm64", asset: "agent-browser-linux-musl-arm64", sha256: "e3557e14509dcdb6cbdc18d8c740a1dd95470e185d54ee555aea28c2164d8c5d", bytes: 22382408 },
   ],
   [
     "linux-musl-x64",
-    { target: "linux-musl-x64", asset: "agent-browser-linux-musl-x64", sha256: "5cff3bc7b2486867aba2901f92c9ce6029bd2a37951630d9feec1c5b3fee402e", bytes: 14092888 },
+    { target: "linux-musl-x64", asset: "agent-browser-linux-musl-x64", sha256: "34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55", bytes: 25722712 },
   ],
   [
     "linux-x64",
-    { target: "linux-x64", asset: "agent-browser-linux-x64", sha256: "78e0c5a14a7fa1f3d1ae2acdbdcc94a047b435b998a8c505fcc49d7fa4935a49", bytes: 14253776 },
+    { target: "linux-x64", asset: "agent-browser-linux-x64", sha256: "02a8212b11c45807eea77cee4dd3cd394f5b7574106d3b7f9d289fc23b934603", bytes: 26023056 },
   ],
   [
     "win32-x64",
-    {
-      // Upstream 0.37.0 still lacks vercel-labs/agent-browser#1781's Windows cold-start fix and
-      // gives Chrome children a console window; 0.36.0-omb.2 carries both.
-      // Retain the native-verified revision until its replacement is tested.
-      target: "win32-x64", version: "0.36.0-omb.2",
-      asset: "agent-browser-win32-x64-0.36.0-omb.2.exe",
-      url: "https://github.com/Oliveir4Matheus/mimirbot/releases/download/v0.1.162/agent-browser-win32-x64-0.36.0-omb.2.exe",
-      sha256: "0d61443dd06f7bf1b26b4a99847d08acdb9e05b5a8d720bbf7306194e6524878", bytes: 13806080,
-    },
+    { target: "win32-x64", asset: "agent-browser-win32-x64.exe", sha256: "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29", bytes: 25354752 },
   ],
 ]);
 

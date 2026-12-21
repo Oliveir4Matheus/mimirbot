@@ -58,7 +58,7 @@ function linuxDescriptor(userData: string, { session = "x11" }: { session?: "x11
     generation: "01234567-89ab-cdef-0123-456789abcdef",
     driver: {
       path: binary,
-      version: "0.63.3",
+      version: "0.81.1",
       source: "environment",
       manifestSchema: "1",
       fileIdentity,
@@ -73,7 +73,7 @@ function linuxDescriptor(userData: string, { session = "x11" }: { session?: "x11
     },
     mcp: {
       command: binary,
-      args: ["mcp", "--embedded", "--socket", socket],
+      args: ["mcp", "--legacy-mcp", "--embedded", "--socket", socket],
       env: {
         CUA_DRIVER_EMBEDDED: "1",
         CUA_DRIVER_HOST_BUNDLE_ID: "com.mimirbot.app",

@@ -47,7 +47,7 @@ describe("Windows owned CUA host", () => {
   it("uses embedded control even in dev, without a shared pipe or macOS permissions", async () => {
     await expect(cua.startCua()).resolves.toMatchObject({
       mode: "embedded", ...connection,
-      mcpArgs: ["mcp", "--embedded", "--socket", connection.socketPath],
+      mcpArgs: ["mcp", "--legacy-mcp", "--embedded", "--socket", connection.socketPath],
       mcpEnv: { CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_RS_TELEMETRY_ENABLED: "0" },
     });
     expect(fixture.start.mock.calls[0][0].signal).toBeInstanceOf(AbortSignal);

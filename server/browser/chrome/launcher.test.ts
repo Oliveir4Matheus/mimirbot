@@ -104,9 +104,9 @@ describe("the Chrome launcher", () => {
       return path;
     });
     const chrome = launcher(machine, { install, readyWaitMs: 20, calibrate: async () => identity("153", "Not_A Brand") });
-    expect(chrome.describe()).toBe("Chrome for Testing 158.0.8127.88 (not downloaded yet)");
-    await expect(chrome.ready(headless(chrome.path))).rejects.toThrow("Getting the browser ready (52 of 191 MB). Try again in a minute.");
-    expect(chrome.describe()).toBe("Chrome for Testing 158.0.8127.88 (downloading: 52 of 191 MB)");
+    expect(chrome.describe()).toBe("Chrome for Testing 159.0.8154.112 (not downloaded yet)");
+    await expect(chrome.ready(headless(chrome.path))).rejects.toThrow("Getting the browser ready (52 of 192 MB). Try again in a minute.");
+    expect(chrome.describe()).toBe("Chrome for Testing 159.0.8154.112 (downloading: 52 of 192 MB)");
     finish();
     await chrome.prepare();
     await chrome.ready(headless(chrome.path));

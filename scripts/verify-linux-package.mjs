@@ -209,7 +209,7 @@ function verifyCompliance(licenses, label) {
     fail(`${label} MPL component set changed`);
   }
   const rootDependency = sbom.dependencies?.find(
-    (dependency) => dependency.ref === "pkg:generic/cua-driver-linux-x64@0.63.3",
+    (dependency) => dependency.ref === "pkg:generic/cua-driver-linux-x64@0.81.1",
   );
   const rootReferences = rootDependency?.dependsOn;
   const uniqueRootReferences = new Set(rootReferences ?? []);
@@ -262,8 +262,8 @@ function verifyCuaResources(resources, label, {
   requireContained(cuaRoot, driver);
   requireContained(cuaRoot, cursorTheme);
   const expectedHashes = new Map([
-    [driver, "093ebb94fd15b6c0a1b2b39794279d3531a1d4cd20a2864e142455193329b3e7"],
-    [cursorTheme, "d537a56473730abf25161d851e50ea2bfd816da74738b90ce6525605ddb9fcbf"],
+    [driver, "583e9f3eb54a9b8bb583fbfab919dd27fb008dff38aa2e6529479fef2c6fc6ce"],
+    [cursorTheme, "a4d5425d10372cda5dce60faf283a03392fccb831bf2546e7b9a358d5fe1148d"],
   ]);
   for (const [file, expected] of expectedHashes) {
     const actual = sha256(file);
@@ -281,7 +281,7 @@ function verifyCuaResources(resources, label, {
     env: commandEnvironment,
     timeout: 5_000,
   }).trim();
-  if (version !== "cua-driver 0.63.3") fail(`${label} CUA version is ${JSON.stringify(version)}`);
+  if (version !== "cua-driver 0.81.1") fail(`${label} CUA version is ${JSON.stringify(version)}`);
   const manifest = JSON.parse(
     execFileSync(driver, ["manifest"], {
       encoding: "utf8",
@@ -299,9 +299,9 @@ function verifyCuaResources(resources, label, {
   }
   if (
     manifest.schema_version !== "1" ||
-    manifest.binary_version !== "0.63.3" ||
+    manifest.binary_version !== "0.81.1" ||
     invocationPath !== realpathSync(driver) ||
-    JSON.stringify(manifest.mcp_invocation?.args) !== JSON.stringify(["mcp"])
+    JSON.stringify(manifest.mcp_invocation?.args) !== JSON.stringify(["mcp", "--legacy-mcp"])
   ) {
     fail(`${label} CUA manifest does not match the packaged executable`);
   }
@@ -314,18 +314,18 @@ function verifyCuaResources(resources, label, {
   const release = JSON.parse(readFileSync(path.join(cuaRoot, "release.json"), "utf8"));
   const expectedRelease = {
     schemaVersion: 1,
-    version: "0.63.3",
+    version: "0.81.1",
     platform: "linux",
     arch: "x64",
     archive: {
-      name: "cua-driver-rs-0.63.3-linux-x86_64-binary.tar.gz",
+      name: "cua-driver-rs-0.81.1-linux-x86_64-binary.tar.gz",
       url:
-        "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.63.3/" +
-        "cua-driver-rs-0.63.3-linux-x86_64-binary.tar.gz",
-      size: 30_510_965,
-      sha256: "b971e8a2ed66f731337e5a315b7c15e657a1aeb1bf9fadf31384c43f652b5d78",
+        "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.81.1/" +
+        "cua-driver-rs-0.81.1-linux-x86_64-binary.tar.gz",
+      size: 32_202_968,
+      sha256: "8df5b60b3f552e0f9800d606a029deb08e33cd2ac6d5e05b39f6cc791fd38707",
     },
-    sourceCommit: "4d37ba81f116c42285254bfcd6c8bc0c784ec8e2",
+    sourceCommit: "feb50f0db82006a4253d083696acafbe4ed3af5b",
     files: {
       "cua-driver": { sha256: expectedHashes.get(driver), mode: "0755" },
       "cua-cursor-theme": { sha256: expectedHashes.get(cursorTheme), mode: "0755" },

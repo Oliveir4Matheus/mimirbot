@@ -8,7 +8,7 @@ import { pipeline } from "node:stream/promises";
 
 import { renameWithRetry } from "../../atomic.ts";
 
-export const CHROME_FOR_TESTING_VERSION = "158.0.8127.88";
+export const CHROME_FOR_TESTING_VERSION = "159.0.8154.112";
 
 export interface ChromeForTestingPin {
   version: string;
@@ -20,9 +20,9 @@ export interface ChromeForTestingPin {
 
 /** A platform without a SHA-256 here downloads nothing; scripts/pin-chrome-for-testing.ts measures new pins. */
 const PINS: Record<string, Omit<ChromeForTestingPin, "version">> = {
-  "darwin-arm64": { platform: "mac-arm64", bytes: 200_337_306, sha256: "6caf16b007aafaf6d4a4db252262be8ebbf0d91a2af005257e388996dbe463d6" },
-  "linux-x64": { platform: "linux64", bytes: 208_082_347, sha256: "59e3b43f8b3aaa292238fbdcfb36a93127debd53e212510dcdc2cc8812b4b57e" },
-  "linux-arm64": { platform: "linux-arm64", bytes: 205_794_810, sha256: "91669b5de79af808d498037dd974e4b09461776a1b5240b3bb656abd17e5d3ab" },
+  "darwin-arm64": { platform: "mac-arm64", bytes: 201_509_367, sha256: "5e17989f49537c43cc79c976d395f59fdae24d3e5c819922fd7ead662d9ad743" },
+  "linux-x64": { platform: "linux64", bytes: 209_036_698, sha256: "6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb" },
+  "linux-arm64": { platform: "linux-arm64", bytes: 207_265_436, sha256: "e843c235a8544e90d5db31d8113d49b3cffc40e57e3701280791a455c2994b5d" },
 };
 
 const EXECUTABLES: Record<string, string> = {

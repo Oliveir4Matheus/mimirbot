@@ -1245,7 +1245,7 @@ export function vpsContainerMcpArgs(alias: string, containerName: string): strin
   }
   return vpsDockerArgs(
     alias,
-    cuaExecArgs(["mcp", "--socket", CUA_SOCKET], { container: containerName, interactive: true }),
+    cuaExecArgs(["mcp", "--legacy-mcp", "--socket", CUA_SOCKET], { container: containerName, interactive: true }),
   );
 }
 

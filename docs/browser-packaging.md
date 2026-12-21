@@ -36,7 +36,7 @@ real Chrome whenever this machine has one, chosen once per machine
    `HKLM\SOFTWARE\Policies\Google\Chrome` key, or a JSON file in
    `/etc/opt/chrome/policies/managed`). Bots get their own profiles; the
    person's Chrome profile is never touched.
-2. Otherwise **Chrome for Testing** 158.0.8127.88, downloaded once into
+2. Otherwise **Chrome for Testing** 159.0.8154.112, downloaded once into
    `tools/chrome/` in the data directory at first launch, checked against its
    pinned size and SHA-256 before it is unpacked, and moved into place in one
    rename. Only platforms with a pin download (Apple silicon Macs and Linux
@@ -220,7 +220,7 @@ same rules hold on the desktop, a server and Cloud:
 once their parent exits, and Chrome needs shared memory. Both Docker compose
 files and the Podman one set `init: true` and `shm_size: 512m`, as
 MimirBot's desktop containers do (`--shm-size 512m`); a plain
-`docker run` wants `--init --shm-size=512m`. agent-browser 0.37.0 itself
+`docker run` wants `--init --shm-size=512m`. agent-browser itself
 adds `--no-sandbox` and `--disable-dev-shm-usage` when it sees
 `/.dockerenv` or `/run/.containerenv`, runs as root or under CI, or finds
 docker, kubepods or lxc in `/proc/1/cgroup`. A runtime that shows none of
@@ -232,7 +232,7 @@ own init runs as PID 1.
 
 ## Video recording
 
-The macOS and Linux engine is pinned to agent-browser 0.37.0. Its
+The desktop engine is pinned to agent-browser 0.45.1. Its
 [`record start` and `record restart`](https://agent-browser.dev/recording)
 commands record the active page at 30 fps by default; `--fps 60` selects 60 fps
 (valid range: 1–60). This saves a video file; it does not enable a live view.
@@ -287,34 +287,10 @@ pins, run preparation/tests and the native package gates, and ship promptly
 when browser security updates are needed. There is no independent automatic
 browser updater in the desktop bundle.
 
-### Temporary Windows engine backport
-
-Windows uses an explicitly identified MimirBot build of agent-browser
-0.36.0, with the handle-inheritance fix from
-[upstream PR #1781](https://github.com/vercel-labs/agent-browser/pull/1781).
-The official 0.37.0 release does not contain this fix, so Windows stays on the
-native-verified `0.36.0-omb.2` revision and does not yet get the new recording
-options. That revision also passes `CREATE_NO_WINDOW` to Chrome children, so a
-bot's browser no longer opens a console window. Do not replace it with the
-unpatched 0.37.0 Windows binary.
-The original binary can hang when a newly started background browser holds
-the tool call's output connection open. The backport changes that Windows
-startup behavior; it does not include the PR's broader output-reader rewrite
-or unrelated changes from upstream main.
-
-The artifact-only **Windows browser vendor build** workflow builds the pinned
-source and checked-in patch, retains the licenses and build provenance, and
-tests cold start plus close/reopen through the same MCP connection on Windows.
-Its candidate must be reviewed and its exact size and SHA-256 pinned before
-the normal application packaging workflow consumes it. Candidate testing does
-not replace the packaged-app tests. Published vendor bytes must not be
-overwritten; a changed build needs a new revision and reviewed pins.
-
-The Windows revision has a separate managed installation directory so an old
-0.36.0 download is not mistaken for the patched engine. Desktop packages use
-their bundled engine. Explicit executable overrides remain user-managed.
-Remove the backport when an official release includes the fix and passes the
-same native cold-start and restart tests.
+Windows ships the same official agent-browser 0.45.1 release as macOS and
+Linux. That release includes the Windows stdio handle-inheritance fix and
+launches Chrome in a private desktop through a Windows Job Object, so no
+local vendor build or console-window workaround is needed.
 
 Complete upstream notices and provenance are in
 [`third_party/browser`](../third_party/browser/README.md). The full Google

@@ -37,6 +37,72 @@ const MAX_DIAGNOSTIC_LINE_CHARS = 64 * 1024;
 // A forced stop on Windows skips the runtime's cleanup of what it unpacked; exiting on its own removes it.
 const GRACEFUL_EXIT_MS = 5_000;
 
+const ANTIGRAVITY_APP_DATA_DIR = "antigravity-acp";
+const ANTIGRAVITY_CLI_TOKEN_FILE = "antigravity-oauth-token";
+export const ANTIGRAVITY_LOGIN_REDIRECT = "https://antigravity.google/oauth-callback";
+const ANTIGRAVITY_SSH_CONNECTION = "127.0.0.1 0 127.0.0.1 0";
+const LOGIN_SUBMIT_TIMEOUT_MS = 60_000;
+const LOGIN_MAX_LINK_CHARS = 16_384;
+const LOGIN_MAX_OUTPUT_BEFORE_LINK = 64 * 1024;
+
+export function antigravityLaunchArgs(
+  runtime: Pick<AntigravityRuntime, "harnessPath">,
+  profileDirectory: string,
+  platform: NodeJS.Platform = process.platform,
+): string[] {
+  if (runtime.harnessPath === null) return ["acp", "--gemini-dir", profileDirectory, "--app-data-dir", ANTIGRAVITY_APP_DATA_DIR];
+  return platform === "linux" ? ["--uid="] : [];
+}
+
+export function antigravityLoginArgs(profileDirectory: string): string[] {
+  return ["acp", "--login", "--gemini-dir", profileDirectory, "--app-data-dir", ANTIGRAVITY_APP_DATA_DIR];
+}
+
+export function antigravityLoginLink(output: string): { authorizationUrl: string; state: string | null } | null {
+  const token = /https?:\/\/\S+(?=\s)/u.exec(output)?.[0];
+  if (token === undefined) {
+    if (output.length > LOGIN_MAX_OUTPUT_BEFORE_LINK) throw new Error("Google sign-in did not return a link. Start sign-in again.");
+    return null;
+  }
+  if (token.length > LOGIN_MAX_LINK_CHARS) throw new Error("Antigravity returned an invalid Google sign-in link.");
+  let url: URL;
+  try { url = new URL(token); } catch { throw new Error("Antigravity returned an invalid Google sign-in link."); }
+  const state = url.searchParams.get("state");
+  if (
+    url.origin !== "https://accounts.google.com" || !url.pathname.startsWith("/o/oauth2/")
+    || url.username || url.password || url.hash
+    || url.searchParams.getAll("redirect_uri").length !== 1 || url.searchParams.get("redirect_uri") !== ANTIGRAVITY_LOGIN_REDIRECT
+    || url.searchParams.getAll("response_type").length !== 1 || url.searchParams.get("response_type") !== "code"
+    || (state !== null && (state.length > 512 || /\s/u.test(state)))
+  ) throw new Error("Antigravity returned an invalid Google sign-in link.");
+  return { authorizationUrl: token, state };
+}
+
+export function antigravityLoginInput(pending: { state: string | null }, pasted: string): string {
+  const text = pasted.trim();
+  if (!text) throw new Error("Paste the authorization code, or the full address of the page Google ended on.");
+  if (/[\r\n\0]/u.test(text)) throw new Error("Paste only the authorization code, or the full address of the page Google ended on.");
+  if (!/^https?:\/\//iu.test(text)) {
+    if (text.length > 2_048 || !/^[\w./~+=%-]+$/u.test(text)) throw new Error("That does not look like an authorization code. Paste the code Google shows, or the page's full address.");
+    return text;
+  }
+  if (text.length > 16_384) throw new Error("The pasted address is too long.");
+  let url: URL;
+  try { url = new URL(text); } catch { throw new Error("Paste the full address of the page Google ended on."); }
+  const redirect = new URL(ANTIGRAVITY_LOGIN_REDIRECT);
+  if (url.origin !== redirect.origin || url.pathname !== redirect.pathname || url.username || url.password) {
+    throw new Error("That address is not the page Google ends on after sign-in. Paste the code Google shows, or that page's full address.");
+  }
+  const codes = url.searchParams.getAll("code");
+  if (url.searchParams.has("error")) throw new Error("Google sign-in was not approved. Start sign-in again.");
+  if (codes.length !== 1 || !codes[0]) throw new Error("That address has no sign-in code. Paste the page's full address after Google finishes.");
+  const states = url.searchParams.getAll("state");
+  if (states.length > 1 || (states.length === 1 && pending.state !== null && states[0] !== pending.state)) {
+    throw new Error("That address belongs to another sign-in. Start again from the link above.");
+  }
+  return text;
+}
+
 export interface AntigravityProfile {
   directory: string;
   tokenPath: string;
@@ -116,7 +182,15 @@ export function antigravityProfileDirectory(instanceId: string, baseDir = DATA_D
 }
 
 export function antigravityTokenPath(instanceId: string, baseDir = DATA_DIR): string {
-  return join(antigravityProfileDirectory(instanceId, baseDir), "antigravity-acp", "acp_token.json");
+  return join(antigravityProfileDirectory(instanceId, baseDir), ANTIGRAVITY_APP_DATA_DIR, "acp_token.json");
+}
+
+export function antigravityCliTokenPath(instanceId: string, baseDir = DATA_DIR): string {
+  return join(antigravityProfileDirectory(instanceId, baseDir), ANTIGRAVITY_APP_DATA_DIR, ANTIGRAVITY_CLI_TOKEN_FILE);
+}
+
+export function antigravitySignInPaths(instanceId: string, baseDir = DATA_DIR): string[] {
+  return [antigravityCliTokenPath(instanceId, baseDir), antigravityTokenPath(instanceId, baseDir)];
 }
 
 /** A removed account's Google sign-in goes with its profile, so no refresh token outlives the account. Best effort:
@@ -130,7 +204,9 @@ export async function removeAntigravityProfile(instanceId: string, baseDir = DAT
 
 /** Signing out forgets only this account's stored Google sign-in; its profile stays for the next sign-in. */
 export async function removeAntigravitySignIn(instanceId: string, baseDir = DATA_DIR): Promise<void> {
-  await rm(join(antigravityProfileDirectory(instanceId, baseDir), "antigravity-acp", "acp_token.json"), { force: true, maxRetries: 4, retryDelay: 250 });
+  for (const path of antigravitySignInPaths(instanceId, baseDir)) {
+    await rm(path, { force: true, maxRetries: 4, retryDelay: 250 });
+  }
 }
 
 /** An isolated Google profile per instance; foreign Google credentials are stripped so the account
@@ -170,10 +246,17 @@ export async function prepareAntigravityProfile(input: {
     if (!REMOVED_ENVIRONMENT_KEYS.has(key.toUpperCase())) environment[key] = value;
   }
   stripWorkspaceCredentialEnv(environment);
+  const nativeCli = input.runtime.harnessPath === null;
   Object.assign(environment, {
     GEMINI_HOME: directory,
     AGY_ACP_FORCE_FILE_STORAGE: "1",
-    ANTIGRAVITY_HARNESS_PATH: input.runtime.harnessPath,
+    ...(nativeCli
+      ? {
+          AGY_CLI_DISABLE_AUTO_UPDATE: "true",
+          SSH_CONNECTION: ANTIGRAVITY_SSH_CONNECTION,
+          AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
+        }
+      : { ANTIGRAVITY_HARNESS_PATH: input.runtime.harnessPath! }),
     BROWSER: browserCommand,
     PYTHONUNBUFFERED: "1",
     ELECTRON_RUN_AS_NODE: "1",
@@ -188,7 +271,7 @@ export async function prepareAntigravityProfile(input: {
   }
   return {
     directory,
-    tokenPath: join(acpDirectory, "acp_token.json"),
+    tokenPath: join(acpDirectory, nativeCli ? ANTIGRAVITY_CLI_TOKEN_FILE : "acp_token.json"),
     environment,
     ...(tempDirectory ? { tempDirectory } : {}),
   };
@@ -242,7 +325,7 @@ export class AntigravityAcpClient {
     this.tempDirectory = profile.tempDirectory;
     this.child = spawnCli(
       runtime.executablePath,
-      process.platform === "linux" ? ["--uid="] : [],
+      antigravityLaunchArgs(runtime, profile.directory),
       { cwd, env: profile.environment, stdio: ["pipe", "pipe", "pipe"] },
       "bot",
     );
@@ -586,7 +669,8 @@ export async function probeAntigravityModels(input: {
   const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
   try {
     await client.initialize(remaining(), deadline);
-    await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
+    // Native CLI 1.5.32 opens the system browser on `authenticate`; its sign-in is `acp --login`.
+    if (input.runtime.harnessPath !== null) await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
     const session = await client.request(
       "session/new",
       { cwd: input.cwd ?? input.profile.directory, mcpServers: [] },
@@ -615,7 +699,7 @@ export function isValidAntigravityInitializeResult(
 ): boolean {
   if (!initialized || initialized.protocolVersion !== 1) return false;
   const name = initialized.agentInfo?.name;
-  if (name !== "antigravity-acp" && name !== "Google Antigravity") return false;
+  if (name !== "antigravity-acp" && name !== "Google Antigravity" && name !== "Antigravity ACP Server") return false;
   const actualVersion = initialized.agentInfo?.version;
   if (typeof actualVersion !== "string") return false;
   const normalizedActual = actualVersion.replace(/^agy_acp_server_/u, "").trim();
@@ -702,8 +786,18 @@ interface AuthFlow {
   expiresAt: number;
 }
 
+interface NativeAuthFlow {
+  id: string;
+  child: ChildProcess;
+  state: string | null;
+  expiresAt: number;
+  submitted: boolean;
+  exited: Promise<number | null>;
+}
+
 export class AntigravityAuthController {
   private flow: AuthFlow | null = null;
+  private nativeFlow: NativeAuthFlow | null = null;
   private readonly onSignedIn: () => void;
 
   constructor(onSignedIn: () => void = () => {}) {
@@ -711,6 +805,7 @@ export class AntigravityAuthController {
   }
 
   async start(runtime: AntigravityRuntime, profile: AntigravityProfile): Promise<AntigravityAuthStart> {
+    if (runtime.harnessPath === null) return this.startNative(runtime, profile);
     this.cancel();
     let foundUrl!: (value: ReturnType<typeof parseAntigravityAuthorizationUrl>) => void;
     let failUrl!: (error: Error) => void;
@@ -766,7 +861,70 @@ export class AntigravityAuthController {
     }
   }
 
+  private async startNative(runtime: AntigravityRuntime, profile: AntigravityProfile): Promise<AntigravityAuthStart> {
+    this.cancel();
+    const { DISPLAY: _display, WAYLAND_DISPLAY: _wayland, ...env } = profile.environment;
+    const child = spawnCli(
+      runtime.executablePath,
+      antigravityLoginArgs(profile.directory),
+      { cwd: profile.directory, env, stdio: ["pipe", "pipe", "pipe"] },
+      "bot",
+    );
+    child.stdin?.on("error", () => {});
+    child.stderr?.resume();
+    child.stdout?.setEncoding("utf8");
+    const exited = new Promise<number | null>((resolveExit) => {
+      child.once("close", (code) => resolveExit(code));
+      child.once("error", () => { if (child.pid === undefined) resolveExit(null); });
+    });
+    const link = await new Promise<{ authorizationUrl: string; state: string | null }>((resolveLink, rejectLink) => {
+      let output = "";
+      let settled = false;
+      const finish = (fn: () => void) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        fn();
+      };
+      const timer = setTimeout(() => finish(() => rejectLink(new Error("Google sign-in did not start in time."))), STARTUP_TIMEOUT_MS);
+      timer.unref?.();
+      child.stdout!.on("data", (chunk: string) => {
+        if (settled) return;
+        output += chunk;
+        try {
+          const found = antigravityLoginLink(output);
+          if (found) finish(() => resolveLink(found));
+        } catch (error) {
+          finish(() => rejectLink(error instanceof Error ? error : new Error(String(error))));
+        }
+      });
+      void exited.then(() => finish(() => rejectLink(new Error("Google sign-in did not return a link. Start sign-in again."))));
+    }).catch(async (error) => {
+      await killCliTree(child).catch(() => false);
+      throw error;
+    });
+    const flow: NativeAuthFlow = {
+      id: randomUUID(),
+      child,
+      state: link.state,
+      expiresAt: Date.now() + AUTH_TIMEOUT_MS,
+      submitted: false,
+      exited,
+    };
+    this.nativeFlow = flow;
+    void exited.then(() => {
+      if (this.nativeFlow === flow && !flow.submitted) this.nativeFlow = null;
+    });
+    return {
+      phase: "waiting",
+      flowId: flow.id,
+      authorizationUrl: link.authorizationUrl,
+      expiresAt: new Date(flow.expiresAt).toISOString(),
+    };
+  }
+
   async complete(flowId: string, callbackUrl: string): Promise<void> {
+    if (this.nativeFlow) return this.completeNative(flowId, callbackUrl);
     const flow = this.flow;
     if (!flow || flow.id !== flowId || Date.now() >= flow.expiresAt) {
       throw new Error("This Google sign-in is no longer active. Start again.");
@@ -775,8 +933,49 @@ export class AntigravityAuthController {
     await flow.completed;
   }
 
+  private async completeNative(flowId: string, pasted: string): Promise<void> {
+    const flow = this.nativeFlow;
+    if (!flow || flow.id !== flowId || Date.now() >= flow.expiresAt) {
+      throw new Error("This Google sign-in is no longer active. Start again.");
+    }
+    if (flow.submitted) throw new Error("The sign-in code was already sent. Wait for Google to finish.");
+    const line = antigravityLoginInput(flow, pasted);
+    flow.submitted = true;
+    await new Promise<void>((resolveWrite, rejectWrite) => {
+      flow.child.stdin!.write(`${line}\n`, (error) => error ? rejectWrite(error) : resolveWrite());
+    }).catch(async () => {
+      this.nativeFlow = null;
+      await killCliTree(flow.child).catch(() => false);
+      throw new Error("Google sign-in failed. Start sign-in again.");
+    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<"timeout">((resolveDeadline) => {
+      timer = setTimeout(() => resolveDeadline("timeout"), LOGIN_SUBMIT_TIMEOUT_MS);
+      timer.unref?.();
+    });
+    let code: number | null | "timeout";
+    try {
+      code = await Promise.race([flow.exited, deadline]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+    if (this.nativeFlow === flow) this.nativeFlow = null;
+    if (code === "timeout") {
+      await killCliTree(flow.child).catch(() => false);
+      throw new Error("Google sign-in timed out. Start sign-in again.");
+    }
+    if (code !== 0) throw new Error("Google sign-in failed. Start sign-in again.");
+    this.onSignedIn();
+  }
+
   cancel(): void {
     this.flow?.client.close();
     this.flow = null;
+    const native = this.nativeFlow;
+    this.nativeFlow = null;
+    if (native) {
+      try { native.child.stdin?.end(); } catch {}
+      void killCliTree(native.child).catch(() => false);
+    }
   }
 }

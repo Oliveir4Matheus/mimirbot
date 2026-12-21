@@ -13,8 +13,9 @@ import type {
 import { createAcpDriver, type AcpConfig, type AcpSupport } from "./acp/core.ts";
 import {
   AntigravityAuthController,
+  antigravityLaunchArgs,
   antigravityProfileAuthenticated,
-  antigravityTokenPath,
+  antigravitySignInPaths,
   prepareAntigravityProfile,
   probeAntigravityModels,
   removeAntigravitySignIn,
@@ -92,7 +93,7 @@ const support: AcpSupport = {
     if (profile.tempDirectory) scheduleAntigravityTempSweep(instanceId);
     return {
       command: runtime.executablePath,
-      args: process.platform === "linux" ? ["--uid="] : [],
+      args: antigravityLaunchArgs(runtime, profile.directory),
       env: profile.environment,
     };
   },
@@ -138,19 +139,24 @@ const support: AcpSupport = {
   },
 
   configureSession: async ({ request, sessionId, config, turn, configOptions }) => {
-    if (!Array.isArray(configOptions) || !configOptions.some(option => option?.id === "mode")) {
-      return;
-    }
+    const modeOption = Array.isArray(configOptions)
+      ? configOptions.find((option: any) => option?.id === "mode") as { options?: unknown } | undefined
+      : undefined;
+    if (!modeOption) return;
+    const offered = Array.isArray(modeOption.options)
+      ? (modeOption.options as any[]).flatMap((entry: any) => Array.isArray(entry?.options) ? entry.options : [entry]).map((entry: any) => entry?.value).filter((value: unknown): value is string => typeof value === "string")
+      : [];
     const wanted = antigravityPermissionMode(config.fullAuto, turn.approvalMode);
+    const value = offered.length === 0 || offered.includes(wanted) ? wanted : offered.includes("default") ? "default" : wanted;
     const result = await request("session/set_config_option", {
       sessionId,
       configId: "mode",
-      value: wanted,
+      value,
     });
     const mode = Array.isArray(result?.configOptions)
       ? result.configOptions.find((option: any) => option?.id === "mode")?.currentValue
       : undefined;
-    if (mode !== wanted) throw new Error(`Antigravity did not apply ${wanted} permission mode.`);
+    if (mode !== value) throw new Error(`Antigravity did not apply ${value} permission mode.`);
   },
 };
 
@@ -163,7 +169,9 @@ export interface MissingRuntimeDeps {
 
 const MISSING_RUNTIME_DEPS: MissingRuntimeDeps = {
   managedInstallAvailable: antigravityManagedInstallAvailable,
-  signedIn: (instanceId) => antigravityProfileAuthenticated({ tokenPath: antigravityTokenPath(instanceId) } as AntigravityProfile),
+  signedIn: async (instanceId) => (await Promise.all(
+    antigravitySignInPaths(instanceId).map((tokenPath) => antigravityProfileAuthenticated({ tokenPath } as AntigravityProfile)),
+  )).some(Boolean),
   resolve: resolveAntigravityRuntime,
   install: () => installAntigravityRuntime({ validate: validateAntigravityRuntime }),
 };

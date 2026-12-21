@@ -24,7 +24,7 @@
 # collect, and Chrome needs shared memory (docs/browser-packaging.md, "Process
 # hygiene"). On Fly Machines (the Cloud home) Fly's own init is PID 1.
 
-FROM caddy:2.10.2 AS edge
+FROM caddy:2.11.9 AS edge
 # Official Caddy carries a privileged-port file capability. The Cloud home's
 # edge uses the unprivileged 8080, and a plain copy to a fresh inode drops the
 # capability (and the build user's ownership).
@@ -71,7 +71,7 @@ RUN apt-get update \
 # The bots' browser (docs/plans/browser-engine.md): the pinned agent-browser
 # and a Chrome for Testing with its libraries, so a server bot can browse.
 # Pin here and in server/browser-engine-release.ts together.
-ARG AGENT_BROWSER_VERSION=0.37.0
+ARG AGENT_BROWSER_VERSION=0.45.1
 # `agent-browser install` fetches Chrome for Testing's last-known-good Stable;
 # the publish job passes that version so a Chrome release rebuilds this layer.
 ARG CHROME_CACHE_TAG=""

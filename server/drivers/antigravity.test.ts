@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -380,9 +381,9 @@ describe("official Antigravity runtime", () => {
   it("pins Google's release metadata for this supported host", () => {
     const asset = resolveAntigravityReleaseAsset();
     if (!asset) return;
-    expect(ANTIGRAVITY_RELEASE_VERSION).toBe("1.5.2");
+    expect(ANTIGRAVITY_RELEASE_VERSION).toBe("1.5.32");
     expect(asset.version).toBe(ANTIGRAVITY_RELEASE_VERSION);
-    expect(asset.url).toMatch(/^https:\/\/dl\.google\.com\/agy-extensions\/releases\//u);
+    expect(asset.url).toMatch(/^https:\/\/storage\.googleapis\.com\/antigravity-public\/antigravity-cli\//u);
     expect(asset.sha256).toMatch(/^[a-f0-9]{64}$/u);
     expect(asset.archiveBytes).toBeGreaterThan(100_000_000);
   });
@@ -599,14 +600,14 @@ describe("official Antigravity runtime", () => {
     scratch.push(baseDir);
     const asset: AntigravityReleaseAsset = {
       version: "insecure-test",
-      url: "https://dl.google.com/test-antigravity.zip",
+      url: "https://storage.googleapis.com/antigravity-public/test-antigravity",
       sha256: "00".repeat(32),
       archiveBytes: 1,
-      executable: { name: "agy_acp_server.par", bytes: 1 },
-      harness: { name: "localharness_external", bytes: 1 },
+      format: "executable",
+      executable: { name: process.platform === "win32" ? "antigravity.exe" : "antigravity" },
     };
     const response = new Response(new Uint8Array([0]), { headers: { "content-length": "1" } });
-    Object.defineProperty(response, "url", { value: "http://dl.google.com/test-antigravity.zip" });
+    Object.defineProperty(response, "url", { value: "http://storage.googleapis.com/test-antigravity" });
     await expect(installAntigravityRuntime({
       baseDir,
       asset,
@@ -620,19 +621,17 @@ describe("official Antigravity runtime", () => {
     const versions = join(baseDir, "tools", "antigravity-acp", `${process.platform}-${process.arch}`, "versions");
     const otherStaging = join(versions, ".install-other-active", "runtime");
     mkdirSync(otherStaging, { recursive: true });
-    const otherFile = join(otherStaging, "agy_acp_server.exe");
+    const otherFile = join(otherStaging, "antigravity");
     writeFileSync(otherFile, "another app process is still installing");
-    const archive = Buffer.from(
-      "UEsDBBQAAAAIAMaAI13ihkXDEwAAABEAAAASAAAAYWd5X2FjcF9zZXJ2ZXIucGFyU1bUT8rM0y/O4EqtyCxRMOACAFBLAwQUAAAACADGgCNd4oZFwxMAAAARAAAAFQAAAGxvY2FsaGFybmVzc19leHRlcm5hbFNW1E/KzNMvzuBKrcgsUTDgAgBQSwECFAMUAAAACADGgCNd4oZFwxMAAAARAAAAEgAAAAAAAAAAAAAAgAEAAAAAYWd5X2FjcF9zZXJ2ZXIucGFyUEsBAhQDFAAAAAgAxoAjXeKGRcMTAAAAEQAAABUAAAAAAAAAAAAAAIABQwAAAGxvY2FsaGFybmVzc19leHRlcm5hbFBLBQYAAAAAAgACAIMAAACJAAAAAAA=",
-      "base64",
-    );
+    const executable = Buffer.from("#!/bin/sh\nexit 0\n");
+    const executableName = process.platform === "win32" ? "antigravity.exe" : "antigravity";
     const asset: AntigravityReleaseAsset = {
       version: "test-release",
-      url: "https://dl.google.com/test-antigravity.zip",
-      sha256: "ebefcc10b5101013da6d0cb2a101ca644015377ee0f9ec5cf4efec7d9dfb7442",
-      archiveBytes: archive.length,
-      executable: { name: "agy_acp_server.par", bytes: 17 },
-      harness: { name: "localharness_external", bytes: 17 },
+      url: "https://storage.googleapis.com/antigravity-public/test-antigravity",
+      sha256: createHash("sha256").update(executable).digest("hex"),
+      archiveBytes: executable.length,
+      format: "executable",
+      executable: { name: executableName },
     };
     let fetches = 0;
     let validations = 0;
@@ -641,15 +640,15 @@ describe("official Antigravity runtime", () => {
       asset,
       fetchImpl: async () => {
         fetches += 1;
-        return new Response(archive, { headers: { "content-length": String(archive.length) } });
+        return new Response(executable, { headers: { "content-length": String(executable.length) } });
       },
       validate: async () => { validations += 1; },
     };
     const first = installAntigravityRuntime(options);
     expect(installAntigravityRuntime(options)).toBe(first);
     const installed = await first;
-    expect(readFileSync(installed.executablePath, "utf8")).toBe("#!/bin/sh\nexit 0\n");
-    expect(readFileSync(installed.harnessPath, "utf8")).toBe("#!/bin/sh\nexit 0\n");
+    expect(readFileSync(installed.executablePath, "utf8")).toBe(executable.toString());
+    expect(installed.harnessPath).toBeNull();
     await installAntigravityRuntime(options);
     expect(fetches).toBe(1);
     expect(validations).toBe(2);

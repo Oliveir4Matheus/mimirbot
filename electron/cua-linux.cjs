@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const CERTIFIED_DRIVER_VERSION = "0.63.3";
+const CERTIFIED_DRIVER_VERSION = "0.81.1";
 const CERTIFIED_MANIFEST_SCHEMA = "1";
 const DEFAULT_TIMEOUT_MS = 8_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 512 * 1024;
@@ -541,8 +541,9 @@ function validateManifest(manifest, binaryPath) {
     !invocation ||
     typeof invocation.command !== "string" ||
     !Array.isArray(invocation.args) ||
-    invocation.args.length !== 1 ||
-    invocation.args[0] !== "mcp"
+    invocation.args.length !== 2 ||
+    invocation.args[0] !== "mcp" ||
+    invocation.args[1] !== "--legacy-mcp"
   ) {
     throw commandFailure("unsupported-manifest", "Cua Driver returned an unsupported MCP contract.");
   }
@@ -555,7 +556,7 @@ function validateManifest(manifest, binaryPath) {
   if (invocationPath !== binaryPath) {
     throw commandFailure("unsupported-manifest", "Cua Driver MCP command does not match the verified binary.");
   }
-  return { command: binaryPath, args: ["mcp"] };
+  return { command: binaryPath, args: ["mcp", "--legacy-mcp"] };
 }
 
 function validateDoctor(report, { session = "x11" } = {}) {

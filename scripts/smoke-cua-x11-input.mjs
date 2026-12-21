@@ -114,7 +114,7 @@ function driverRequest(method) {
 }
 
 function createMcpClient() {
-  proxy = spawn(driver, ["mcp", "--socket", socketPath], {
+  proxy = spawn(driver, ["mcp", "--legacy-mcp", "--socket", socketPath], {
     env: {
       ...process.env,
       HOME: home,
@@ -203,7 +203,7 @@ try {
     },
     "the overlay-free driver handshake",
   );
-  if (metadata.driver_version !== "0.63.3" || metadata.embedded !== true) {
+  if (metadata.driver_version !== "0.81.1" || metadata.embedded !== true) {
     throw new Error(`unexpected driver metadata: ${JSON.stringify(metadata)}`);
   }
 
@@ -233,7 +233,7 @@ try {
     }),
     "start_session",
   );
-  // Cua Driver 0.63.3 refuses a pixel action on a window whose own screenshot the
+  // Cua Driver 0.81.1 refuses a pixel action on a window whose own screenshot the
   // session has not read, so the test reads it the way the desktop guidance asks.
   assertToolResult(
     await rpc("tools/call", {

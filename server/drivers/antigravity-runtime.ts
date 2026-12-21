@@ -14,10 +14,10 @@ import {
 } from "node:fs/promises";
 import { constants } from "node:fs";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 import { DATA_DIR } from "../config.ts";
 import { antigravityRuntimesRoot } from "../engine-roots.ts";
-import { extractZipMember, readZipDirectory } from "../zip-archive.ts";
 import { augmentedPath } from "../env-path.ts";
 import {
   resolveAntigravityReleaseAsset,
@@ -27,6 +27,7 @@ import {
 const FREE_SPACE_MARGIN = 256 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 45 * 60_000;
 const STAGING_PREFIX = ".install-";
+const MAX_EXTRACTED_BYTES = 512 * 1024 * 1024;
 
 /** Windows refuses to rename or delete a held file with EPERM/EBUSY/EACCES, not "in use" (a just-stopped runtime, an antivirus scan). */
 export function transientWindowsFileError(error: unknown): boolean {
@@ -62,7 +63,8 @@ const INSTALL_RECORD = ".install-complete.json";
 
 export interface AntigravityRuntime {
   executablePath: string;
-  harnessPath: string;
+  /** Null for Google's native CLI; the retired ACP server needed a localharness_external sibling. */
+  harnessPath: string | null;
   source: "managed" | "override" | "path";
   version: string | null;
 }
@@ -80,7 +82,7 @@ interface InstallRecord {
   sha256: string;
   version: string;
   executable: { name: string; bytes: number };
-  harness: { name: string; bytes: number };
+  harness: { name: string; bytes: number } | null;
 }
 
 export interface AntigravityInstallOptions {
@@ -96,10 +98,14 @@ function runtimeRoot(baseDir = DATA_DIR): string {
   return join(antigravityRuntimesRoot(baseDir), `${process.platform}-${process.arch}`);
 }
 
-function executableNames(platform: NodeJS.Platform = process.platform) {
+function legacyExecutableNames(platform: NodeJS.Platform = process.platform) {
   return platform === "win32"
     ? { executable: "agy_acp_server.exe", harness: "localharness_external.exe" }
     : { executable: "agy_acp_server.par", harness: "localharness_external" };
+}
+
+function nativeExecutableName(platform: NodeJS.Platform = process.platform): string {
+  return platform === "win32" ? "antigravity.exe" : "antigravity";
 }
 
 async function executableFile(path: string, bytes?: number): Promise<boolean> {
@@ -120,15 +126,11 @@ async function completedRelease(directory: string, asset: AntigravityReleaseAsse
       record.sha256 !== asset.sha256 ||
       record.version !== asset.version ||
       record.executable.name !== asset.executable.name ||
-      record.executable.bytes !== asset.executable.bytes ||
-      record.harness.name !== asset.harness.name ||
-      record.harness.bytes !== asset.harness.bytes
+      record.harness !== null
     ) return null;
     const executablePath = join(directory, asset.executable.name);
-    const harnessPath = join(directory, asset.harness.name);
-    if (!(await executableFile(executablePath, asset.executable.bytes))) return null;
-    if (!(await executableFile(harnessPath, asset.harness.bytes))) return null;
-    return { executablePath, harnessPath, source: "managed", version: asset.version };
+    if (!(await executableFile(executablePath, record.executable.bytes))) return null;
+    return { executablePath, harnessPath: null, source: "managed", version: asset.version };
   } catch {
     return null;
   }
@@ -147,11 +149,14 @@ function pathCandidates(binary: string, env: NodeJS.ProcessEnv): string[] {
 }
 
 async function externalRuntime(candidate: string, source: "override" | "path"): Promise<AntigravityRuntime | null> {
-  const names = executableNames();
+  const names = legacyExecutableNames();
   const executablePath = resolve(candidate);
+  if (!(await executableFile(executablePath))) return null;
   const harnessPath = join(dirname(executablePath), names.harness);
-  if (!(await executableFile(executablePath)) || !(await executableFile(harnessPath))) return null;
-  return { executablePath, harnessPath, source, version: null };
+  if (await executableFile(harnessPath)) return { executablePath, harnessPath, source, version: null };
+  const base = executablePath.split(/[\\/]/u).at(-1) ?? "";
+  if (/^antigravity(?:\.exe)?$/iu.test(base)) return { executablePath, harnessPath: null, source, version: null };
+  return null;
 }
 
 /** Legacy `agy` commands (saved absolute paths, Windows shims) migrate without editing user config. */
@@ -187,10 +192,12 @@ export async function resolveAntigravityRuntime(
     const managed = await completedRelease(join(runtimeRoot(baseDir), "versions", asset.sha256), asset);
     if (managed) return managed;
   }
-  const names = executableNames();
-  for (const candidate of pathCandidates(names.executable, env)) {
-    const found = await externalRuntime(candidate, "path");
-    if (found) return found;
+  const candidates = [nativeExecutableName(), legacyExecutableNames().executable];
+  for (const name of candidates) {
+    for (const candidate of pathCandidates(name, env)) {
+      const found = await externalRuntime(candidate, "path");
+      if (found) return found;
+    }
   }
   if (!asset) {
     throw new AntigravitySetupError(
@@ -202,29 +209,47 @@ export async function resolveAntigravityRuntime(
     : "Antigravity is not installed. Install the official Google runtime to continue.");
 }
 
-async function extractPinnedArchive(
-  archivePath: string,
-  outputDirectory: string,
-  asset: AntigravityReleaseAsset,
-): Promise<void> {
-  const expected = new Map([
-    [asset.executable.name, asset.executable.bytes],
-    [asset.harness.name, asset.harness.bytes],
-  ]);
-  const seen = new Set<string>();
-  for (const entry of await readZipDirectory(archivePath, 2)) {
-    const expectedBytes = expected.get(entry.name);
-    const unixType = (entry.externalAttributes >>> 16) & 0o170000;
-    if (
-      expectedBytes === undefined || seen.has(entry.name)
-      || entry.name.includes("/") || entry.name.includes("\\")
-      || (unixType !== 0 && unixType !== 0o100000)
-      || entry.uncompressedBytes !== expectedBytes || entry.compressedBytes <= 0
-    ) throw new Error("The archive contains an unexpected or unsafe file.");
-    seen.add(entry.name);
-    await extractZipMember(archivePath, entry, join(outputDirectory, entry.name));
+function tarString(buffer: Buffer, start: number, length: number): string {
+  const field = buffer.subarray(start, start + length);
+  const nul = field.indexOf(0);
+  return field.subarray(0, nul === -1 ? field.length : nul).toString("utf8");
+}
+
+function tarOctal(buffer: Buffer, start: number, length: number): number {
+  const raw = tarString(buffer, start, length).trim();
+  if (!raw) return 0;
+  if (!/^[0-7]+$/u.test(raw)) throw new Error("The Antigravity archive contains an invalid tar header.");
+  const value = Number.parseInt(raw, 8);
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error("The Antigravity archive contains an invalid tar header.");
+  return value;
+}
+
+/** The archive must hold exactly one regular executable named by the pin. */
+function extractTarGz(archive: Buffer, expectedName: string): Buffer {
+  let tar: Buffer;
+  try {
+    tar = gunzipSync(archive, { maxOutputLength: MAX_EXTRACTED_BYTES });
+  } catch {
+    throw new Error("The Antigravity archive could not be decompressed safely.");
   }
-  if (seen.size !== 2) throw new Error("The archive is missing an expected file.");
+  if (tar.length < 512) throw new Error("The Antigravity archive is empty or truncated.");
+  const header = tar.subarray(0, 512);
+  const name = tarString(header, 0, 100);
+  const prefix = tarString(header, 345, 155);
+  const fullName = prefix ? `${prefix}/${name}` : name;
+  const type = String.fromCharCode(header[156] || 0x30);
+  if (fullName !== expectedName || (type !== "0" && type !== "\0")) {
+    throw new Error("The Antigravity archive contains an unexpected or unsafe file.");
+  }
+  const size = tarOctal(header, 124, 12);
+  if (size <= 0 || size > MAX_EXTRACTED_BYTES || 512 + size > tar.length) {
+    throw new Error("The Antigravity archive contains an invalid executable size.");
+  }
+  const next = 512 + Math.ceil(size / 512) * 512;
+  if (next + 1024 <= tar.length && !tar.subarray(next, next + 1024).every((byte) => byte === 0)) {
+    throw new Error("The Antigravity archive contains an unexpected or unsafe file.");
+  }
+  return Buffer.from(tar.subarray(512, 512 + size));
 }
 
 async function installOnce(options: AntigravityInstallOptions): Promise<AntigravityRuntime> {
@@ -242,7 +267,7 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
 
   try {
     const disk = await statfs(versions, { bigint: true });
-    const required = BigInt(asset.archiveBytes + asset.executable.bytes + asset.harness.bytes + FREE_SPACE_MARGIN);
+    const required = BigInt(asset.archiveBytes + FREE_SPACE_MARGIN);
     if (disk.bavail * disk.bsize < required) {
       throw new Error(`Antigravity needs at least ${Math.ceil(Number(required) / 1024 / 1024)} MiB of free space to install.`);
     }
@@ -251,11 +276,10 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
     // statfs is unavailable on a few filesystems.
   }
 
-  // Another process may be installing into this versions folder; the in-memory map cannot protect its staging dir.
   const staging = await mkdtemp(join(versions, `${STAGING_PREFIX}${randomUUID()}-`));
   let failed = false;
   try {
-    const archivePath = join(staging, "download.zip");
+    const downloadPath = join(staging, asset.format === "tar.gz" ? "download.tar.gz" : asset.executable.name);
     const runtimeDirectory = join(staging, "runtime");
     await mkdir(runtimeDirectory, { mode: 0o700 });
     const controller = new AbortController();
@@ -265,15 +289,15 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
       const response = await (options.fetchImpl ?? fetch)(asset.url, { signal: controller.signal, redirect: "follow" });
       if (!response.ok || !response.body) throw new Error(`Google download failed (${response.status}).`);
       const finalUrl = new URL(response.url || asset.url);
-      if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "dl.google.com") {
-        throw new Error("The Antigravity download redirected outside dl.google.com.");
+      if (finalUrl.protocol !== "https:" || finalUrl.hostname !== "storage.googleapis.com") {
+        throw new Error("The Antigravity download redirected outside storage.googleapis.com.");
       }
       const encoding = response.headers.get("content-encoding")?.trim().toLowerCase();
       const length = response.headers.get("content-length");
       if ((!encoding || encoding === "identity") && length && Number(length) !== asset.archiveBytes) {
         throw new Error("The Antigravity download size did not match the pinned release.");
       }
-      const handle = await open(archivePath, "wx", 0o600);
+      const handle = await open(downloadPath, "wx", 0o600);
       const hash = createHash("sha256");
       let downloaded = 0;
       try {
@@ -300,14 +324,20 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
     } finally {
       clearTimeout(timeout);
     }
-    await extractPinnedArchive(archivePath, runtimeDirectory, asset);
-    if (process.platform !== "win32") {
+    if (asset.format === "tar.gz") {
+      await writeFile(join(runtimeDirectory, asset.executable.name), extractTarGz(await readFile(downloadPath), asset.executable.name), { mode: 0o755 });
+    } else {
+      await chmod(downloadPath, 0o700);
+      await rename(downloadPath, join(runtimeDirectory, asset.executable.name));
       await chmod(join(runtimeDirectory, asset.executable.name), 0o755);
-      await chmod(join(runtimeDirectory, asset.harness.name), 0o755);
     }
+    const executablePath = join(runtimeDirectory, asset.executable.name);
+    const executableInfo = await stat(executablePath);
+    if (!executableInfo.isFile() || executableInfo.size <= 0) throw new Error("The Antigravity executable could not be prepared.");
+    if (process.platform !== "win32") await chmod(executablePath, 0o755);
     const candidate: AntigravityRuntime = {
-      executablePath: join(runtimeDirectory, asset.executable.name),
-      harnessPath: join(runtimeDirectory, asset.harness.name),
+      executablePath,
+      harnessPath: null,
       source: "managed",
       version: asset.version,
     };
@@ -315,8 +345,8 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
     const record: InstallRecord = {
       sha256: asset.sha256,
       version: asset.version,
-      executable: asset.executable,
-      harness: asset.harness,
+      executable: { name: asset.executable.name, bytes: executableInfo.size },
+      harness: null,
     };
     await writeFile(join(runtimeDirectory, INSTALL_RECORD), `${JSON.stringify(record)}\n`, { flag: "wx", mode: 0o600 });
     try {
@@ -332,7 +362,6 @@ async function installOnce(options: AntigravityInstallOptions): Promise<Antigrav
     failed = true;
     throw error;
   } finally {
-    // Cleanup must never replace the real error; only this attempt's directory is touched.
     try {
       await retryOnWindowsFileLock(() => rm(staging, { recursive: true, force: true }));
     } catch (cleanupError) {

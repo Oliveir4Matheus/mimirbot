@@ -104,7 +104,7 @@ describe.skipIf(process.platform !== "darwin")("async standalone CUA launch (iso
     let ticks = 0;
     const timer = setInterval(() => ticks++, 10);
     try {
-      await expect(cua.startCua()).resolves.toMatchObject({ mode: "standalone", mcpArgs: ["mcp"] });
+      await expect(cua.startCua()).resolves.toMatchObject({ mode: "standalone", mcpArgs: ["mcp", "--legacy-mcp"] });
       expect(ticks).toBeGreaterThan(2);
       expect(fixture.calls[0]).toMatchObject({ command: "/usr/bin/open", args: ["-a", "CuaDriver"], options: { timeout: 8_000, killSignal: "SIGKILL" } });
     } finally { clearInterval(timer); }

@@ -30,15 +30,15 @@ export const LICENSE_FILES = Object.freeze([
 ]);
 
 export const LINUX_CUA_RELEASE = Object.freeze({
-  version: "0.63.3",
-  archiveName: "cua-driver-rs-0.63.3-linux-x86_64-binary.tar.gz",
-  archiveSize: 30_510_965,
-  archiveSha256: "b971e8a2ed66f731337e5a315b7c15e657a1aeb1bf9fadf31384c43f652b5d78",
-  driverSha256: "093ebb94fd15b6c0a1b2b39794279d3531a1d4cd20a2864e142455193329b3e7",
-  cursorThemeSha256: "d537a56473730abf25161d851e50ea2bfd816da74738b90ce6525605ddb9fcbf",
+  version: "0.81.1",
+  archiveName: "cua-driver-rs-0.81.1-linux-x86_64-binary.tar.gz",
+  archiveSize: 32_202_968,
+  archiveSha256: "8df5b60b3f552e0f9800d606a029deb08e33cd2ac6d5e05b39f6cc791fd38707",
+  driverSha256: "583e9f3eb54a9b8bb583fbfab919dd27fb008dff38aa2e6529479fef2c6fc6ce",
+  cursorThemeSha256: "a4d5425d10372cda5dce60faf283a03392fccb831bf2546e7b9a358d5fe1148d",
   url:
-    "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.63.3/" +
-    "cua-driver-rs-0.63.3-linux-x86_64-binary.tar.gz",
+    "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.81.1/" +
+    "cua-driver-rs-0.81.1-linux-x86_64-binary.tar.gz",
   maxArchiveBytes: 64 * MIB,
   maxExpandedBytes: 128 * MIB,
 });
@@ -49,27 +49,27 @@ export const LINUX_CUA_RELEASE = Object.freeze({
 const ARCHIVE_MEMBERS = Object.freeze({
   "cua-driver": Object.freeze({
     kind: "file",
-    size: 37_769_488,
+    size: 40_319_744,
     sha256: LINUX_CUA_RELEASE.driverSha256,
     staged: true,
     mode: 0o755,
   }),
   "cua-cursor-theme": Object.freeze({
     kind: "file",
-    size: 2_167_088,
+    size: 2_175_184,
     sha256: LINUX_CUA_RELEASE.cursorThemeSha256,
     staged: true,
     mode: 0o755,
   }),
   "libcua_driver_sdk.so": Object.freeze({
     kind: "file",
-    size: 32_616_856,
-    sha256: "d382ff26e675fe7b0148fb70f8a7fb6995b463406ffb5100710f287536849bca",
+    size: 33_944_376,
+    sha256: "1483d4da39a0c813c9995b9cb84bcb968c40fc74fdab932528be4adf7c7136e6",
   }),
   "cua_driver_node_runtime.node": Object.freeze({
     kind: "file",
-    size: 972_504,
-    sha256: "d8eb97f3a50b533132452e5229d7770013c24a58117b9130100c79a8216b443d",
+    size: 972_576,
+    sha256: "8357c1dc811e3d8e030e4bb4587dd414282012415018912690172eefa6d42cea",
   }),
   "cua_driver_abi.h": Object.freeze({
     kind: "file",
@@ -80,13 +80,13 @@ const ARCHIVE_MEMBERS = Object.freeze({
   "wayland-helper/winrects@cua/": Object.freeze({ kind: "directory", size: 0 }),
   "wayland-helper/winrects@cua/extension.js": Object.freeze({
     kind: "file",
-    size: 41_902,
-    sha256: "80903729beb0f4d87fc6e70ee302e969706c70e05ce41e268e5bae87ca43ac4e",
+    size: 43_381,
+    sha256: "c4d8fd0abbbf9590b8407c5e9269cdac39e73c4dd1d26860e60e79947bfdc78c",
   }),
   "wayland-helper/winrects@cua/metadata.json": Object.freeze({
     kind: "file",
     size: 231,
-    sha256: "1853170d66280f1a096af0e33bb400e3740cddf07bf3e2f1e3bbeaf33550e1d0",
+    sha256: "6714ce491a37d8762511ff2c56fb21ec3948b83a03f211e5356574c85aacbfde",
   }),
   "wayland-helper/install.sh": Object.freeze({
     kind: "file",
@@ -95,8 +95,8 @@ const ARCHIVE_MEMBERS = Object.freeze({
   }),
   "wayland-helper/README.md": Object.freeze({
     kind: "file",
-    size: 9_148,
-    sha256: "fe4bd79c67176d1ee04f6e017026d1b2d9fd8be195d9a23163159aa57f89d32c",
+    size: 10_130,
+    sha256: "d103e815bd456130fc13f59b1d1a936fe46638d5bf610b5854c8c9f2a100559f",
   }),
 });
 
@@ -239,7 +239,7 @@ function releaseManifest() {
       size: LINUX_CUA_RELEASE.archiveSize,
       sha256: LINUX_CUA_RELEASE.archiveSha256,
     },
-    sourceCommit: "4d37ba81f116c42285254bfcd6c8bc0c784ec8e2",
+    sourceCommit: "feb50f0db82006a4253d083696acafbe4ed3af5b",
     files: {
       "cua-driver": {
         sha256: LINUX_CUA_RELEASE.driverSha256,
@@ -290,7 +290,7 @@ async function validateBinaryManifest(binary) {
     manifest.schema_version !== "1" ||
     manifest.binary_version !== LINUX_CUA_RELEASE.version ||
     invocationPath !== (await realpath(binary)) ||
-    JSON.stringify(manifest.mcp_invocation?.args) !== JSON.stringify(["mcp"])
+    JSON.stringify(manifest.mcp_invocation?.args) !== JSON.stringify(["mcp", "--legacy-mcp"])
   ) {
     throw new Error("staged CUA Driver returned an incompatible manifest");
   }

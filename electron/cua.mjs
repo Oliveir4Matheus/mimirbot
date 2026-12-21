@@ -203,7 +203,7 @@ async function attachStandalone(signal) {
     mode: "standalone",
     socketPath: STANDALONE_SOCKET,
     mcpCommand: driver,
-    mcpArgs: ["mcp"],
+    mcpArgs: ["mcp", "--legacy-mcp"],
     mcpEnv: { ...CUA_ENV },
   };
 }
@@ -233,7 +233,7 @@ async function startEmbedded(binary, signal) {
       mode: "embedded",
       socketPath: conn.socketPath,
       mcpCommand: binary,
-      mcpArgs: ["mcp", "--embedded", "--socket", conn.socketPath],
+      mcpArgs: ["mcp", "--legacy-mcp", "--embedded", "--socket", conn.socketPath],
       mcpEnv: { ...CUA_ENV, CUA_DRIVER_EMBEDDED: "1", CUA_DRIVER_HOST_BUNDLE_ID: HOST_BUNDLE_ID },
     };
   } catch (err) {
@@ -291,7 +291,7 @@ export async function startCua() {
       mode: "standalone",
       socketPath: STANDALONE_SOCKET,
       mcpCommand: binary,
-      mcpArgs: ["mcp"],
+      mcpArgs: ["mcp", "--legacy-mcp"],
       mcpEnv: { ...CUA_ENV },
     };
   } else {

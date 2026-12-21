@@ -1,4 +1,4 @@
-// Reviewed vendor assets hashed on 2026-11-25: update all pins together and run each platform's packaged offline browser
+// Reviewed vendor assets hashed on 2026-12-20: update all pins together and run each platform's packaged offline browser
 // smoke test. Chromium's headless shell, not full Chrome (which includes Widevine).
 import { join } from "node:path";
 import {
@@ -7,16 +7,16 @@ import {
   resolveAgentBrowserReleaseAsset,
 } from "./browser-engine-release.ts";
 
-export const CHROME_VERSION = "158.0.8127.88";
+export const CHROME_VERSION = "159.0.8154.112";
 export const SUPPORTED_BROWSER_TARGETS = ["darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"] as const;
 export type BrowserBundleTarget = typeof SUPPORTED_BROWSER_TARGETS[number];
 
 const CHROME_ASSETS = {
-  "darwin-arm64": { platform: "mac-arm64", bytes: 105_060_087, sha256: "69320f6869c4defbbdac8b8fa83aef65dc63975e83bbd06899b75dbea5c464b3", executableSha256: "94aa2ddc006b462298814c4f4ed86f13bd834223c28e3f3d60218773a8960ccc" },
-  "darwin-x64": { platform: "mac-x64", bytes: 112_314_759, sha256: "dc1ac31965cb2ec7794aed8c66127aceea304ae15353cd56fc4b8bde44091548", executableSha256: "408f411de4c6d9757e047c1be0812c622b360620497e271fce173db07ff4cf27" },
-  "linux-arm64": { platform: "linux-arm64", bytes: 129_942_265, sha256: "9f89b7ef6574e4bbf6ddda9f17f1fab5626e93d6f7d852653232d0d3554df975", executableSha256: "925d36e1339084c4166270767757f3df1f90fe70b09372511979b7aa75b4d833" },
-  "linux-x64": { platform: "linux64", bytes: 132_091_593, sha256: "63401333cc587645bfaeea7f0c90958b327d249251e23954a47f30112ca23d5b", executableSha256: "ff725c1ed878243206416340acd981e9f60bb8265557f927967c782cfa480db4" },
-  "win32-x64": { platform: "win64", bytes: 127_879_225, sha256: "e935ea2d4633495b5e9ab7bc66bcd982806329c0ee9ecbafc1ac9596a3b34cdb", executableSha256: "d91b470cb8433104e63b6678793d481f8385a52bf32c3f0e6a60cb583b9d6c06" },
+  "darwin-arm64": { platform: "mac-arm64", bytes: 105_866_992, sha256: "8f64b835cbc04ab0a6f6cf014fcf5b1acd97bc386045e96d5e3d8fddc9714a54", executableSha256: "c01383e99875e796823e462bc00809b55b04d0047abd57f0bfecd5364a7b58d1" },
+  "darwin-x64": { platform: "mac-x64", bytes: 112_225_692, sha256: "07deeee4d25bd2e561f7c5c215dd777e0d691f2088956f73d473323a8d3075a8", executableSha256: "d5ae7b966972570078ea0b8d3a0ad49d204453fd1cb72b0b5249692f82856180" },
+  "linux-arm64": { platform: "linux-arm64", bytes: 130_065_932, sha256: "c9133d3f2ab193c266b6b5611e65d30813c8168896e15d00440df4030757bd00", executableSha256: "0a0ae9cdeed19e69c21ff4a5df6c499531f949a2ee4e514fe26ad8071ccfd19b" },
+  "linux-x64": { platform: "linux64", bytes: 131_970_436, sha256: "698e182d4e1144476a76e1453057a7cd8b4a5532270ff8813942df620b02a802", executableSha256: "a8b58fe0879807d121e7e969032a896f890492a4a2ca125918cee67bff6665f9" },
+  "win32-x64": { platform: "win64", bytes: 130_120_919, sha256: "7ad3b156ffc0c19e6cb6ecb2767c00b4d97496425d1792688e1a98bed58e8ccd", executableSha256: "3447dd83b710b350a045daa0590ad126d1923840b6907d3e19b4965982e20c41" },
 } as const;
 
 export function browserBundleSpec(target: string) {

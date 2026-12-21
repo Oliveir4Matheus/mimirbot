@@ -19,7 +19,7 @@ const controlToken = process.env.OMB_CONTROL_TOKEN ?? "";
 
 runMcpBridge({
   command: runtime,
-  args: cuaExecArgs(["mcp", "--socket", socket], { container, interactive: true }),
+  args: cuaExecArgs(["mcp", "--legacy-mcp", "--socket", socket], { container, interactive: true }),
   label: "Cua Driver",
   // No liveness watchdog: the runtime CLI talks to a local daemon and fails fast on its own.
   ...(controlUrl && controlToken ? { gate: { url: controlUrl, token: controlToken } } : {}),

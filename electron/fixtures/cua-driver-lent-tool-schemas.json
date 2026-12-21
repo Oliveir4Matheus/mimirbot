@@ -1,26 +1,33 @@
 {
-  "driver": "cua-driver 0.63.3 (macOS), `cua-driver describe <tool>` input_schema",
+  "driver": "cua-driver 0.81.1 (Linux), `cua-driver dump-docs --type json` input_schema",
   "tools": {
     "bring_to_front": {
+      "additionalProperties": false,
       "properties": {
         "pid": {
+          "description": "Process ID of the app to activate.",
           "type": "integer"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "window_id": {
+          "description": "X11 window id (xid) to activate. If omitted, the first window of `pid` is used.",
           "type": "integer"
         }
       },
       "required": [
         "pid"
-      ]
+      ],
+      "type": "object"
     },
     "browser_click": {
+      "additionalProperties": true,
       "properties": {
         "delivery_mode": {
           "default": "background",
+          "description": "background (default) refuses trusted input where it would activate the browser window, including Linux Chromium and macOS Chromium configurations whose trusted route cannot stay in the background. foreground accepts that activation, for a browser whose window nobody else is using (for example inside a sandbox).",
           "enum": [
             "background",
             "foreground"
@@ -28,6 +35,7 @@
           "type": "string"
         },
         "input_route": {
+          "description": "\"trusted\" (default): Input.dispatchMouseEvent. It refuses rather than foregrounding a standalone browser. \"dom_event\": synthetic full-background DOM click, only when explicitly requested. Its effect is confirmed when the target's own state changes or the click's handlers change the page; otherwise refresh page state and verify the expected postcondition.",
           "enum": [
             "trusted",
             "dom_event"
@@ -35,32 +43,41 @@
           "type": "string"
         },
         "ref": {
+          "description": "Page element ref in the p<snapshot>:<index> namespace from get_browser_state. Refs are invalidated by navigation and by newer snapshots of the same tab.",
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it. Browser targets, tabs, and refs belong to the resolved lifecycle session.",
           "type": "string"
         },
         "tab_id": {
+          "description": "Opaque tab id from get_browser_state (session-scoped).",
           "type": "string"
         },
         "target_id": {
+          "description": "Opaque browser target id minted by get_browser_state (session-scoped; never a CDP id).",
           "type": "string"
         },
         "x": {
+          "description": "Viewport x (CSS px) — alternative to ref.",
           "type": "number"
         },
         "y": {
+          "description": "Viewport y (CSS px) — alternative to ref.",
           "type": "number"
         }
       },
       "required": [
         "target_id",
         "tab_id"
-      ]
+      ],
+      "type": "object"
     },
     "browser_dialog": {
+      "additionalProperties": true,
       "properties": {
         "action": {
+          "description": "inspect returns the current dialog and its dialog_id; accept or dismiss resolves that exact dialog.",
           "enum": [
             "inspect",
             "accept",
@@ -70,6 +87,7 @@
         },
         "delivery_mode": {
           "default": "background",
+          "description": "Requested foreground posture for accept/dismiss. Linux Chromium requires foreground; inspect is read-only.",
           "enum": [
             "background",
             "foreground"
@@ -77,18 +95,23 @@
           "type": "string"
         },
         "dialog_id": {
+          "description": "Opaque current dialog generation returned by action=inspect.",
           "type": "string"
         },
         "prompt_text": {
+          "description": "Sensitive response text, valid only when accepting a prompt dialog.",
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it. Browser targets, tabs, and refs belong to the resolved lifecycle session.",
           "type": "string"
         },
         "tab_id": {
+          "description": "Opaque tab id from get_browser_state (session-scoped).",
           "type": "string"
         },
         "target_id": {
+          "description": "Opaque browser target id minted by get_browser_state (session-scoped; never a CDP id).",
           "type": "string"
         }
       },
@@ -96,20 +119,26 @@
         "target_id",
         "tab_id",
         "action"
-      ]
+      ],
+      "type": "object"
     },
     "browser_navigate": {
+      "additionalProperties": true,
       "properties": {
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it. Browser targets, tabs, and refs belong to the resolved lifecycle session.",
           "type": "string"
         },
         "tab_id": {
+          "description": "Opaque tab id from get_browser_state (session-scoped).",
           "type": "string"
         },
         "target_id": {
+          "description": "Opaque browser target id minted by get_browser_state (session-scoped; never a CDP id).",
           "type": "string"
         },
         "url": {
+          "description": "Destination URL (http:, https:, or about:).",
           "type": "string"
         }
       },
@@ -117,11 +146,14 @@
         "target_id",
         "tab_id",
         "url"
-      ]
+      ],
+      "type": "object"
     },
     "browser_pointer": {
+      "additionalProperties": true,
       "properties": {
         "action": {
+          "description": "Pointer gesture. scroll needs delta_x or delta_y; drag needs destination_ref or to_x/to_y.",
           "enum": [
             "hover",
             "right_click",
@@ -133,6 +165,7 @@
         },
         "delivery_mode": {
           "default": "background",
+          "description": "background (default) refuses trusted input where it would activate the browser window, including Linux Chromium and macOS Chromium configurations whose trusted route cannot stay in the background. foreground accepts that activation, for a browser whose window nobody else is using (for example inside a sandbox).",
           "enum": [
             "background",
             "foreground"
@@ -140,16 +173,20 @@
           "type": "string"
         },
         "delta_x": {
+          "description": "Horizontal scroll delta in CSS pixels.",
           "type": "number"
         },
         "delta_y": {
+          "description": "Vertical scroll delta in CSS pixels.",
           "type": "number"
         },
         "destination_ref": {
+          "description": "Drag destination page ref in the exact same frame.",
           "type": "string"
         },
         "input_route": {
           "default": "trusted",
+          "description": "trusted sends CDP Input events; dom_event synthesizes DOM events in the page and requires ref.",
           "enum": [
             "trusted",
             "dom_event"
@@ -157,27 +194,35 @@
           "type": "string"
         },
         "ref": {
+          "description": "Origin page ref. Alternative to x/y.",
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it. This tool requires the label that owns its browser target, tab, and refs.",
           "type": "string"
         },
         "tab_id": {
+          "description": "Opaque tab id minted by get_browser_state.",
           "type": "string"
         },
         "target_id": {
+          "description": "Opaque target id minted by get_browser_state.",
           "type": "string"
         },
         "to_x": {
+          "description": "Drag destination viewport x in CSS pixels.",
           "type": "number"
         },
         "to_y": {
+          "description": "Drag destination viewport y in CSS pixels.",
           "type": "number"
         },
         "x": {
+          "description": "Origin viewport x in CSS pixels.",
           "type": "number"
         },
         "y": {
+          "description": "Origin viewport y in CSS pixels.",
           "type": "number"
         }
       },
@@ -186,11 +231,14 @@
         "tab_id",
         "session",
         "action"
-      ]
+      ],
+      "type": "object"
     },
     "browser_type": {
+      "additionalProperties": true,
       "properties": {
         "mode": {
+          "description": "insert_text (default): bulk Input.insertText. keystrokes: per-character Input.dispatchKeyEvent.",
           "enum": [
             "insert_text",
             "keystrokes"
@@ -198,21 +246,27 @@
           "type": "string"
         },
         "ref": {
+          "description": "Page element ref in the p<snapshot>:<index> namespace from get_browser_state. Refs are invalidated by navigation and by newer snapshots of the same tab.",
           "type": "string"
         },
         "replace": {
+          "description": "false (default): insert at the caret, appending to whatever the field already holds. true: select the element's whole content first so the text replaces it — with an empty text this clears the field. Replacement goes through the selection, so beforeinput/input still fire and framework state stays consistent.",
           "type": "boolean"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it. Browser targets, tabs, and refs belong to the resolved lifecycle session.",
           "type": "string"
         },
         "tab_id": {
+          "description": "Opaque tab id from get_browser_state (session-scoped).",
           "type": "string"
         },
         "target_id": {
+          "description": "Opaque browser target id minted by get_browser_state (session-scoped; never a CDP id).",
           "type": "string"
         },
         "text": {
+          "description": "Text to type. End it with \\n to press Enter after the text on a single-line input.",
           "type": "string"
         }
       },
@@ -221,28 +275,14 @@
         "tab_id",
         "ref",
         "text"
-      ]
-    },
-    "check_permissions": {
-      "properties": {
-        "probe_direct_capture": {
-          "type": "boolean"
-        },
-        "prompt": {
-          "default": false,
-          "type": "boolean"
-        },
-        "session": {
-          "type": "string"
-        }
-      }
+      ],
+      "type": "object"
     },
     "click": {
+      "additionalProperties": false,
       "properties": {
-        "action": {
-          "type": "string"
-        },
         "button": {
+          "description": "Mouse button. Default: \"left\" (legacy back-compat). X11: routed via ButtonPress/Release with the matching evdev code. Native Wayland: only left-button is supported via the virtual-pointer protocol; right/middle return an error.",
           "enum": [
             "left",
             "right",
@@ -251,15 +291,30 @@
           "type": "string"
         },
         "capture_id": {
+          "description": "Optional one-shot binding to the exact PNG returned by get_window_state or get_desktop_state. When present, x/y are interpreted in that capture and admitted before native dispatch.",
+          "type": "string"
+        },
+        "coordinate_frame": {
+          "description": "Frame of x/y (and from_x/from_y/to_x/to_y). Default \"window\": window-local screenshot pixels as returned by get_window_state. \"desktop\": full-screen pixels as returned by get_desktop_state, translated to the target window. Passing scope:\"desktop\" together with pid/window_id means the same thing.",
+          "enum": [
+            "window",
+            "desktop"
+          ],
           "type": "string"
         },
         "count": {
+          "description": "Number of clicks in one press train: 1 (default), 2 = double-click, 3 = triple-click (line/paragraph selection). There is no separate triple_click tool — pass count: 3 here.",
+          "maximum": 3,
+          "minimum": 1,
           "type": "integer"
         },
-        "debug_image_out": {
+        "cursor_id": {
+          "description": "Optional multi-cursor instance id. Default: 'default'.",
           "type": "string"
         },
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -267,29 +322,28 @@
           "type": "string"
         },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
         "from_zoom": {
+          "description": "Set true after a zoom call to auto-translate zoom-image pixel coordinates back to full-window space.",
           "type": "boolean"
         },
         "modifier": {
+          "description": "Modifier keys held during the action: cmd, shift, option/alt, ctrl.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "pid": {
+          "description": "Target process ID. Required unless scope is \"desktop\" or element_token is supplied (the token carries the pid).",
           "type": "integer"
         },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
-        },
         "scope": {
+          "default": "window",
+          "description": "Coordinate frame (default \"window\"). Pass \"desktop\" with x,y and no pid/window_id for a screen-absolute click in get_desktop_state coordinates.",
           "enum": [
             "window",
             "desktop"
@@ -297,29 +351,76 @@
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "target": {
+          "additionalProperties": true,
+          "description": "Exact window (kind \"window\", with pid and window_id) or desktop (kind \"desktop\", with display_id). \"primary\" is the portable desktop target.",
+          "properties": {
+            "display_id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "window",
+                "desktop"
+              ],
+              "type": "string"
+            },
+            "pid": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window_id": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
           "type": "object"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it).",
           "type": "integer"
         },
         "x": {
+          "description": "Window-local pixel X of the target window's own get_window_state screenshot (0..screenshot_width). For get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\").",
           "type": "number"
         },
         "y": {
+          "description": "Window-local pixel Y of the target window's own get_window_state screenshot (0..screenshot_height); see x.",
           "type": "number"
         }
-      }
+      },
+      "required": [],
+      "type": "object"
     },
     "double_click": {
+      "additionalProperties": false,
       "properties": {
+        "coordinate_frame": {
+          "description": "Frame of x/y (and from_x/from_y/to_x/to_y). Default \"window\": window-local screenshot pixels as returned by get_window_state. \"desktop\": full-screen pixels as returned by get_desktop_state, translated to the target window. Passing scope:\"desktop\" together with pid/window_id means the same thing.",
+          "enum": [
+            "window",
+            "desktop"
+          ],
+          "type": "string"
+        },
+        "cursor_id": {
+          "description": "Optional multi-cursor instance id. Default: 'default'.",
+          "type": "string"
+        },
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -327,40 +428,48 @@
           "type": "string"
         },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
+        "from_zoom": {
+          "description": "Set true after a zoom call to auto-translate zoom-image pixel coordinates back to full-window space.",
+          "type": "boolean"
+        },
         "pid": {
+          "description": "Target process ID. Optional with element_token (the token carries the pid).",
           "type": "integer"
         },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
-        },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it).",
           "type": "integer"
         },
         "x": {
+          "description": "Window-local pixel X of the target window's own get_window_state screenshot (0..screenshot_width). For get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\").",
           "type": "number"
         },
         "y": {
+          "description": "Window-local pixel Y of the target window's own get_window_state screenshot (0..screenshot_height); see x.",
           "type": "number"
         }
-      }
+      },
+      "required": [],
+      "type": "object"
     },
     "drag": {
+      "additionalProperties": false,
       "properties": {
         "button": {
+          "description": "Mouse button. Default \"left\".",
           "enum": [
             "left",
             "right",
@@ -368,7 +477,21 @@
           ],
           "type": "string"
         },
+        "coordinate_frame": {
+          "description": "Frame of x/y (and from_x/from_y/to_x/to_y). Default \"window\": window-local screenshot pixels as returned by get_window_state. \"desktop\": full-screen pixels as returned by get_desktop_state, translated to the target window. Passing scope:\"desktop\" together with pid/window_id means the same thing.",
+          "enum": [
+            "window",
+            "desktop"
+          ],
+          "type": "string"
+        },
+        "cursor_id": {
+          "description": "Optional multi-cursor instance id. Default: 'default'.",
+          "type": "string"
+        },
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -376,37 +499,37 @@
           "type": "string"
         },
         "duration_ms": {
+          "description": "Total drag duration. Default: 500.",
           "maximum": 10000,
           "minimum": 0,
           "type": "integer"
         },
         "from_x": {
+          "description": "Drag start X: window-local pixels of the target window's own get_window_state screenshot; pass scope:\"desktop\" for get_desktop_state pixels.",
           "type": "number"
         },
         "from_y": {
+          "description": "Drag start Y (same frame as from_x).",
           "type": "number"
         },
         "from_zoom": {
+          "description": "Set true after a zoom call to auto-translate zoom-image pixel coordinates back to full-window space.",
           "type": "boolean"
         },
         "modifier": {
+          "description": "Modifier keys held during the action: cmd, shift, option/alt, ctrl.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "pid": {
+          "description": "Target process ID. Required unless scope is \"desktop\".",
           "type": "integer"
-        },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
         },
         "scope": {
           "default": "window",
+          "description": "Use \"desktop\" with no pid/window_id for get_desktop_state screen coordinates. Default \"window\".",
           "enum": [
             "window",
             "desktop"
@@ -414,27 +537,58 @@
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "steps": {
+          "description": "Intermediate MotionNotify events. Default: 20.",
           "maximum": 200,
           "minimum": 1,
           "type": "integer"
         },
         "target": {
+          "additionalProperties": true,
+          "description": "Preferred per-call target: an exact window (`kind=\"window\"`, `pid`, `window_id`) or the\nprimary desktop (`kind=\"desktop\"`, `display_id=\"primary\"`).",
+          "properties": {
+            "display_id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "window",
+                "desktop"
+              ],
+              "type": "string"
+            },
+            "pid": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window_id": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
           "type": "object"
         },
         "to_x": {
+          "description": "Drag end X (same frame as from_x).",
           "type": "number"
         },
         "to_y": {
+          "description": "Drag end Y (same frame as from_x).",
           "type": "number"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Target window XID. Required.",
           "type": "integer"
         }
       },
@@ -443,54 +597,128 @@
         "from_y",
         "to_x",
         "to_y"
-      ]
+      ],
+      "type": "object"
     },
     "end_session": {
+      "additionalProperties": true,
       "properties": {
         "session": {
+          "description": "Optional public label to end. When omitted, end the caller's attached\nimplicit session.",
           "type": "string"
         }
-      }
+      },
+      "required": [],
+      "type": "object"
     },
     "get_accessibility_tree": {
+      "additionalProperties": false,
       "properties": {
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         }
-      }
+      },
+      "type": "object"
     },
     "get_agent_cursor_state": {
+      "additionalProperties": false,
       "properties": {
         "session": {
+          "description": "Public label of the session whose cursor to inspect.",
           "type": "string"
         }
       },
       "required": [
         "session"
-      ]
+      ],
+      "type": "object"
     },
     "get_browser_state": {
+      "additionalProperties": true,
       "properties": {
         "continuation": {
+          "description": "Opaque continuation minted by an earlier semantic_v2 response.",
           "type": "string"
         },
         "include_screenshot": {
           "default": false,
+          "description": "Capture the exact tab viewport through CDP without selecting the tab or foregrounding its native window. Snapshot mode only. The request refuses if capture cannot be completed.",
           "type": "boolean"
         },
+        "include_snapshot": {
+          "default": true,
+          "description": "Snapshot mode only. false returns just the requested screenshot: no DOM walk, no refs, and the tab's current snapshot and refs stay valid. Requires include_screenshot:true; refuses with snapshot_format, scope_ref, query, or continuation.",
+          "type": "boolean"
+        },
+        "max_image_dimension": {
+          "description": "Long-edge cap for the requested screenshot, in pixels. Omitted or 0 returns the native viewport resolution. pixel_to_css_scale_x/y describe the delivered image. Requires include_screenshot:true.",
+          "minimum": 0,
+          "type": "integer"
+        },
         "pid": {
+          "description": "Native browser process id (bind mode).",
           "type": "integer"
         },
         "query": {
+          "description": "Read-only semantic match over role, accessible name, and visible text.",
           "type": "string"
         },
         "scope_ref": {
+          "description": "Current semantic/content ref whose subtree should be observed.",
           "type": "string"
         },
+        "screenshot_clip": {
+          "additionalProperties": false,
+          "description": "Capture only this region of the viewport, in viewport CSS pixels from its top-left corner (the space of pixel_to_css_scale_x/y and browser_pointer). A region running past the right or bottom edge is cut to the viewport and reported with clip_clamped:true. A region with no visible part refuses. Requires include_screenshot:true.",
+          "properties": {
+            "height": {
+              "description": "Height in CSS px, greater than 0.",
+              "type": "number"
+            },
+            "width": {
+              "description": "Width in CSS px, greater than 0.",
+              "type": "number"
+            },
+            "x": {
+              "description": "Left edge, CSS px from the viewport's left.",
+              "minimum": 0,
+              "type": "number"
+            },
+            "y": {
+              "description": "Top edge, CSS px from the viewport's top.",
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y",
+            "width",
+            "height"
+          ],
+          "type": "object"
+        },
+        "screenshot_format": {
+          "description": "Encoding of the requested screenshot: \"png\" (default) or \"jpeg\". Requires include_screenshot:true.",
+          "enum": [
+            "png",
+            "jpeg"
+          ],
+          "type": "string"
+        },
+        "screenshot_quality": {
+          "description": "JPEG quality, 1-95, with screenshot_format:\"jpeg\" only. Default 85.",
+          "maximum": 95,
+          "minimum": 1,
+          "type": "integer"
+        },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it. Browser targets, tabs, and refs belong to the resolved lifecycle session.",
           "type": "string"
         },
         "snapshot_format": {
+          "description": "Versioned snapshot contract. dom_refs_v1 remains the compatibility default.",
           "enum": [
             "dom_refs_v1",
             "semantic_v2"
@@ -498,47 +726,64 @@
           "type": "string"
         },
         "tab_id": {
+          "description": "Opaque tab id from get_browser_state (session-scoped).",
           "type": "string"
         },
         "target_id": {
+          "description": "Opaque browser target id minted by get_browser_state (session-scoped; never a CDP id).",
           "type": "string"
         },
         "window_id": {
+          "description": "Native window id owned by pid (bind mode).",
           "type": "integer"
         }
-      }
+      },
+      "type": "object"
     },
     "get_cursor_position": {
+      "additionalProperties": false,
       "properties": {
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         }
-      }
+      },
+      "type": "object"
     },
     "get_desktop_state": {
+      "additionalProperties": false,
       "properties": {
         "max_image_dimension": {
+          "description": "Optional long-edge cap for the returned PNG, in pixels (aspect ratio preserved). Omitted or 0 returns the full-size capture. When the cap downsizes the image, the response reports `screenshot_original_width/height`, and x/y read off it for this session's later scope:\"desktop\" actions (or passed with its `capture_id`) are mapped back to the full-size frame automatically.",
           "minimum": 0,
           "type": "integer"
         },
         "screenshot_out_file": {
+          "description": "Write PNG here instead of base64.",
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         }
-      }
+      },
+      "type": "object"
     },
     "get_screen_size": {
+      "additionalProperties": false,
       "properties": {
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         }
-      }
+      },
+      "type": "object"
     },
     "get_window_state": {
+      "additionalProperties": false,
       "properties": {
         "capture_mode": {
+          "description": "DEPRECATED and ignored. get_window_state always returns BOTH the element tree and a screenshot — ground on both. The modality is chosen at action time by how you address the target: an element ax action (element_token) or an element px action (x,y). Any value (including the old \"som\"/\"screenshot\" aliases) is accepted but has no effect.",
           "enum": [
             "ax",
             "vision"
@@ -546,67 +791,70 @@
           "type": "string"
         },
         "display_only": {
+          "description": "Default false. With include_accessibility_tree:false, returns pixels for display without registering an action capture or replacing the agent snapshot. The image cannot ground input actions.",
           "type": "boolean"
         },
         "full_output": {
+          "description": "Default false. Set true to restore the previous full response: both `elements` and `tree_markdown`, all metadata, and the platform's own walk limits unless max_elements / max_depth are passed. Does not combine with `since`.",
           "type": "boolean"
         },
         "include_accessibility_tree": {
+          "description": "Default true — walk the AT-SPI tree and return it (per `tree_format`) alongside the screenshot. Set false to SKIP the AT-SPI walk entirely and return just the screenshot plus window metadata (window_bounds, app_name, window_title) — the capture-only path for a live window preview / picture-in-picture. Mirrors include_screenshot. Setting BOTH include_accessibility_tree:false AND include_screenshot:false is an error (nothing to return).",
           "type": "boolean"
         },
         "include_screenshot": {
+          "description": "Default true — returns a grounding screenshot alongside the tree. Set false to skip the grab and return tree only (the cheap path for re-indexing before an element ax action).",
           "type": "boolean"
         },
         "max_depth": {
+          "description": "Cap on the AT-SPI tree walk depth. Anonymous panel/section/filler/grouping/scroll pane wrappers (no name, description, value or action, such as Electron's nested divs) do not count toward it. Omit for the default (uncapped, or the saved get_window_state.max_depth on a read without query or full_output). Lower for deeply nested apps.",
           "minimum": 1,
           "type": "integer"
         },
         "max_dimension": {
+          "description": "Legacy optional cap on the returned screenshot's long edge. Applied on top of the configured max_image_dimension ceiling when max_image_dimension is omitted.",
           "minimum": 1,
           "type": "integer"
         },
         "max_elements": {
+          "description": "Cap on total AT-SPI nodes walked. Default 250, or the saved get_window_state.max_elements (5 000 with full_output:true); the response states when the tree was cut. Raise it to read further into a large window. With query it caps the rows that match instead (default 5 000): rows that do not match cost nothing, and timeout_ms bounds the search.",
           "minimum": 1,
           "type": "integer"
         },
         "max_image_dimension": {
+          "description": "Per-call long-edge override. This value wins over configured and legacy limits; 0 returns native-resolution PNG bytes. Omit to preserve configured behavior.",
           "minimum": 0,
           "type": "integer"
         },
         "pid": {
+          "description": "Process ID that owns the window.",
           "type": "integer"
         },
         "query": {
-          "type": "string"
-        },
-        "screenshot_format": {
-          "enum": [
-            "png",
-            "jpeg"
-          ],
+          "description": "Optional case-insensitive substring; `a|b` matches either. Projects both tree_markdown and structured elements to matches plus ancestors while preserving original indices. Compare total_element_count with returned_element_count. A query that matches nothing says `0 of N elements match`.",
           "type": "string"
         },
         "screenshot_out_file": {
+          "description": "When set, write the PNG to this file path (~ expanded) instead of embedding base64 in the response. The structured output carries screenshot_file_path instead.",
           "type": "string"
         },
-        "screenshot_quality": {
-          "maximum": 95,
-          "minimum": 1,
-          "type": "integer"
-        },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "since": {
+          "description": "A `snapshot_id` from an earlier get_window_state of the same window, or \"latest\" for this window's most recent read with the same query/max_elements/max_depth. Use it on every re-read after acting. Returns only what changed against that snapshot: `+` added rows, `~` changed rows, `-` removed rows (removed ids are the old snapshot's), or `no change`. Falls back to a full read when the snapshot is unknown, expired, belongs to another window, or was read with a different query/max_elements/max_depth; `since_status` says which. The response still carries a NEW snapshot_id and its element_tokens; rows not listed keep their previous [N] unless a `reindexed:` line says otherwise. Every tree read also returns the window's `ui_tree_revision`: it stays the same while reads of the same view see the same rows, and grows when they change. Pass it as `ui_tree_revision` on an action to have the action refused with `stale_revision`, before any input, when a later read saw the tree change.",
           "type": "string"
         },
         "timeout_ms": {
           "default": 1000,
+          "description": "Wall-clock budget in milliseconds for the accessibility-tree walk (default 1000, min 100, max 120000). Set get_window_state.timeout_ms to change the default for all reads. Only when unset does Linux give the first read 2000 ms. Bounds the WHOLE walk. When the budget runs out the tool returns the PARTIAL tree it has, flagged with `truncated: true`, `truncation_reason`, `nodes_visited`, `nodes_pending` and `elements_complete: false`; retry with a larger value (e.g. 5000) or narrow with `query` / `max_depth`.",
           "maximum": 120000,
           "minimum": 100,
           "type": "integer"
         },
         "tree_format": {
+          "description": "Which tree representation to return. Default \"markdown\": the compact `tree_markdown` only, where a row `[N]` is addressed with element_token `<snapshot_id>:N`. \"elements\": the structured `elements` array only (per-element element_token, frame, parent_index, value), plus `observations`: display-only rows such as static text, with role, label, value and frame but no element_token, for reading and verify_state only. \"both\": the two together, as before; roughly doubles the size.",
           "enum": [
             "markdown",
             "elements",
@@ -615,20 +863,25 @@
           "type": "string"
         },
         "verbose": {
+          "description": "Default false. Set true to include the `_note` string and the full `background_input` capability report (macOS), which are omitted by default to save context.",
           "type": "boolean"
         },
         "window_id": {
+          "description": "Native window identifier from list_windows, or the `popup.window_id` a click / right_click result named (an open context menu / popover; its menu items then get element indices). Omitted: the pid's open popup menu when one is mapped, else its focused / active / largest window.",
           "type": "integer"
         }
       },
       "required": [
-        "pid",
-        "window_id"
-      ]
+        "pid"
+      ],
+      "type": "object"
     },
     "hotkey": {
+      "additionalProperties": false,
       "properties": {
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -636,10 +889,12 @@
           "type": "string"
         },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
         "keys": {
+          "description": "Modifier(s) + one non-modifier key, e.g. [\"ctrl\",\"c\"].",
           "items": {
             "type": "string"
           },
@@ -647,17 +902,12 @@
           "type": "array"
         },
         "pid": {
+          "description": "Target process ID. Omit with scope \"desktop\" to send the chord to the focused application.",
           "type": "integer"
-        },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
         },
         "scope": {
           "default": "window",
+          "description": "Use \"desktop\" with no pid to send the chord to the focused application. Default \"window\".",
           "enum": [
             "window",
             "desktop"
@@ -665,97 +915,144 @@
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "target": {
+          "additionalProperties": true,
+          "description": "Preferred per-call target: an exact window (`kind=\"window\"`, `pid`, `window_id`) or the\nprimary desktop (`kind=\"desktop\"`, `display_id=\"primary\"`).",
+          "properties": {
+            "display_id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "window",
+                "desktop"
+              ],
+              "type": "string"
+            },
+            "pid": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window_id": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
           "type": "object"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it).",
           "type": "integer"
         },
         "x": {
+          "description": "Screenshot-pixel X — the element px action form: pixel-click there to focus, then send the combo (so e.g. Ctrl+V pastes into that field). Pass with y. Use for Chromium/Electron surfaces the background combo can't reach.",
           "type": "number"
         },
         "y": {
+          "description": "Screenshot-pixel Y (see x).",
           "type": "number"
         }
       },
       "required": [
         "keys"
-      ]
+      ],
+      "type": "object"
     },
     "launch_app": {
+      "additionalProperties": false,
       "properties": {
         "additional_arguments": {
+          "description": "Extra command-line arguments passed to the launched process.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "bundle_id": {
+          "description": "Ignored on Linux (macOS/Windows concept).",
           "type": "string"
         },
-        "creates_new_application_instance": {
-          "type": "boolean"
+        "launch_path": {
+          "description": "Round-trip the `launch_path` returned by `list_apps` — the Exec= command from the .desktop file with XDG field codes already stripped. Highest precedence on Linux; spawned directly via the system shell.",
+          "type": "string"
         },
         "name": {
+          "description": "App name or command to launch. Tried as a direct command first, then matched against installed .desktop applications (exact display name, desktop-file id, or Exec basename; else an unambiguous display-name substring).",
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "urls": {
+          "description": "URLs to open via xdg-open.",
           "items": {
             "type": "string"
           },
           "type": "array"
-        },
-        "webkit_inspector_port": {
-          "type": "integer"
         }
-      }
+      },
+      "type": "object"
     },
     "list_apps": {
+      "additionalProperties": false,
       "properties": {
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         }
-      }
+      },
+      "type": "object"
     },
     "list_windows": {
+      "additionalProperties": false,
       "properties": {
         "app": {
+          "description": "Only windows of apps with a name that contains this text (case-insensitive), or whose bundle id equals it. On macOS an app answers to its shown, possibly localized name and to its bundle's own name, so `Calculator` matches on every system language. Prefer this or `pid` over an unfiltered call, which returns every window on the host.",
           "type": "string"
         },
         "on_screen_only": {
+          "description": "When true, filter to visible windows only. Default false.",
           "type": "boolean"
         },
         "pid": {
+          "description": "Only list windows owned by this process ID.",
           "type": "integer"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         }
-      }
+      },
+      "type": "object"
     },
     "move_cursor": {
+      "additionalProperties": false,
       "properties": {
         "cursor_id": {
+          "description": "Cursor instance to move. Default: 'default'.",
           "type": "string"
         },
-        "delivery_mode": {
-          "enum": [
-            "background",
-            "foreground"
-          ],
-          "type": "string"
+        "dwell_ms": {
+          "description": "X11 only (window target, or scope=desktop): how long to wait for the app to react (tooltips need about 500-700 ms) before the call reads the result. Default 900. The call returns as soon as a tooltip has appeared and painted.",
+          "maximum": 5000,
+          "minimum": 50,
+          "type": "integer"
         },
         "scope": {
           "default": "window",
+          "description": "\"window\" (default) moves only the agent cursor overlay; \"desktop\" moves the real OS pointer.",
           "enum": [
             "window",
             "desktop"
@@ -763,26 +1060,66 @@
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "target": {
+          "additionalProperties": true,
+          "description": "Preferred per-call target: an exact window (`kind=\"window\"`, `pid`, `window_id`) or the\nprimary desktop (`kind=\"desktop\"`, `display_id=\"primary\"`).",
+          "properties": {
+            "display_id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "window",
+                "desktop"
+              ],
+              "type": "string"
+            },
+            "pid": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window_id": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
           "type": "object"
         },
         "x": {
+          "description": "Destination X. Window target: window screenshot pixels. No target: screen coordinates of the agent cursor overlay. Desktop scope: get_desktop_state screenshot pixels.",
           "type": "number"
         },
         "y": {
+          "description": "Destination Y, in the same space as x.",
           "type": "number"
         }
       },
       "required": [
         "x",
         "y"
-      ]
+      ],
+      "type": "object"
     },
     "press_key": {
+      "additionalProperties": false,
       "properties": {
+        "coordinate_frame": {
+          "description": "Frame of x/y (and from_x/from_y/to_x/to_y). Default \"window\": window-local screenshot pixels as returned by get_window_state. \"desktop\": full-screen pixels as returned by get_desktop_state, translated to the target window. Passing scope:\"desktop\" together with pid/window_id means the same thing.",
+          "enum": [
+            "window",
+            "desktop"
+          ],
+          "type": "string"
+        },
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -790,30 +1127,28 @@
           "type": "string"
         },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
         "key": {
+          "description": "Key name: enter/return, tab, escape, space, backspace, delete, insert, home, end, pageup, pagedown, up, down, left, right, f1-f12, or any single ASCII character.",
           "type": "string"
         },
         "modifiers": {
+          "description": "Modifier keys held while the key is pressed: ctrl, shift, alt, super.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "pid": {
+          "description": "Target process ID. Omit with scope \"desktop\" to send the key to the focused application.",
           "type": "integer"
-        },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
         },
         "scope": {
           "default": "window",
+          "description": "Use \"desktop\" with no pid to send the key to the focused application. Default \"window\".",
           "enum": [
             "window",
             "desktop"
@@ -821,32 +1156,78 @@
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "target": {
+          "additionalProperties": true,
+          "description": "Preferred per-call target: an exact window (`kind=\"window\"`, `pid`, `window_id`) or the\nprimary desktop (`kind=\"desktop\"`, `display_id=\"primary\"`).",
+          "properties": {
+            "display_id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "window",
+                "desktop"
+              ],
+              "type": "string"
+            },
+            "pid": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window_id": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
           "type": "object"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it).",
           "type": "integer"
         },
         "x": {
+          "description": "Pixel X — the element px action form: pixel-click there to focus, then send the key. Use when the key must go to a Chromium/Electron surface the AX path can't focus. Pass with y, no element_token. Window-local pixels by default (same convention as click); for get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\").",
           "type": "number"
         },
         "y": {
+          "description": "Pixel Y (see x).",
           "type": "number"
         }
       },
       "required": [
         "key"
-      ]
+      ],
+      "type": "object"
     },
     "right_click": {
+      "additionalProperties": false,
       "properties": {
+        "coordinate_frame": {
+          "description": "Frame of x/y (and from_x/from_y/to_x/to_y). Default \"window\": window-local screenshot pixels as returned by get_window_state. \"desktop\": full-screen pixels as returned by get_desktop_state, translated to the target window. Passing scope:\"desktop\" together with pid/window_id means the same thing.",
+          "enum": [
+            "window",
+            "desktop"
+          ],
+          "type": "string"
+        },
+        "cursor_id": {
+          "description": "Optional multi-cursor instance id. Default: 'default'.",
+          "type": "string"
+        },
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -854,58 +1235,82 @@
           "type": "string"
         },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
+        "from_zoom": {
+          "description": "Set true after a zoom call to auto-translate zoom-image pixel coordinates back to full-window space.",
+          "type": "boolean"
+        },
         "modifier": {
+          "description": "Modifier keys held during the action: cmd, shift, option/alt, ctrl.",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "pid": {
+          "description": "Target process ID. Optional with element_token (the token carries the pid).",
           "type": "integer"
         },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
-        },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Window id from list_windows. Required with x/y or element_index; optional with element_token (the token carries it).",
           "type": "integer"
         },
         "x": {
+          "description": "Window-local pixel X of the target window's own get_window_state screenshot (0..screenshot_width). For get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\").",
           "type": "number"
         },
         "y": {
+          "description": "Window-local pixel Y of the target window's own get_window_state screenshot (0..screenshot_height); see x.",
           "type": "number"
         }
-      }
+      },
+      "required": [],
+      "type": "object"
     },
     "scroll": {
+      "additionalProperties": false,
       "properties": {
         "amount": {
+          "description": "Number of scroll steps. Default: 3.",
           "maximum": 50,
           "minimum": 1,
           "type": "integer"
         },
         "by": {
+          "description": "Scroll granularity. Default: line.",
           "enum": [
             "line",
             "page"
           ],
           "type": "string"
         },
+        "coordinate_frame": {
+          "description": "Frame of x/y (and from_x/from_y/to_x/to_y). Default \"window\": window-local screenshot pixels as returned by get_window_state. \"desktop\": full-screen pixels as returned by get_desktop_state, translated to the target window. Passing scope:\"desktop\" together with pid/window_id means the same thing.",
+          "enum": [
+            "window",
+            "desktop"
+          ],
+          "type": "string"
+        },
+        "cursor_id": {
+          "description": "Optional multi-cursor instance id. Default: 'default'.",
+          "type": "string"
+        },
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -913,6 +1318,7 @@
           "type": "string"
         },
         "direction": {
+          "description": "Scroll direction.",
           "enum": [
             "up",
             "down",
@@ -922,21 +1328,17 @@
           "type": "string"
         },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
         "pid": {
+          "description": "Target process ID. Required unless scope is \"desktop\" or element_token is supplied (the token carries the pid).",
           "type": "integer"
-        },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
         },
         "scope": {
           "default": "window",
+          "description": "Use \"desktop\" with x,y and no pid/window_id for get_desktop_state screen coordinates; it always uses the real pointer, so it refuses an explicit delivery_mode \"background\" (omit delivery_mode or pass \"foreground\"). Default \"window\".",
           "enum": [
             "window",
             "desktop"
@@ -944,76 +1346,172 @@
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "target": {
+          "additionalProperties": true,
+          "description": "Preferred per-call target: an exact window (`kind=\"window\"`, `pid`, `window_id`) or the\nprimary desktop (`kind=\"desktop\"`, `display_id=\"primary\"`).",
+          "properties": {
+            "display_id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "window",
+                "desktop"
+              ],
+              "type": "string"
+            },
+            "pid": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window_id": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
           "type": "object"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Window id from list_windows. Required with x/y; optional with element_token (the token carries it).",
           "type": "integer"
         },
         "x": {
+          "description": "Window-local screenshot-pixel X of the scroll target. Pass with y and without element_token.",
           "type": "number"
         },
         "y": {
+          "description": "Window-local screenshot-pixel Y of the scroll target. Pass with x and without element_token.",
           "type": "number"
         }
       },
       "required": [
         "direction"
-      ]
+      ],
+      "type": "object"
     },
     "set_agent_cursor_enabled": {
+      "additionalProperties": false,
       "properties": {
         "enabled": {
+          "description": "`true` shows the session's agent cursor overlay; `false` hides it.",
           "type": "boolean"
         },
         "session": {
+          "description": "Public label of the session that owns the cursor.",
           "type": "string"
         }
       },
       "required": [
         "session",
         "enabled"
-      ]
+      ],
+      "type": "object"
     },
     "set_agent_cursor_motion": {
+      "additionalProperties": false,
       "properties": {
         "arc_flow": {
+          "description": "Added to the arc asymmetry of `signature_arc`, `spring_settle` and `comet_swoop`:\npositive moves the apex toward the destination. Clamped to -1..1 (default 0).",
           "type": "number"
         },
         "arc_size": {
+          "description": "Scales the arc of `signature_arc`, `spring_settle` and `comet_swoop`: 0.25 (default)\nkeeps the style's arc, 0 is a straight line, 0.5 doubles it. Clamped to 0..1.",
           "type": "number"
         },
         "dwell_after_click_ms": {
+          "description": "Pause after a click animation, in milliseconds. Clamped to 0..5000 (default 80).",
           "type": "number"
         },
         "effects": {
+          "additionalProperties": false,
+          "description": "Turn effects on or off. Omit a field to keep it; `\"default\"` restores the style default.",
+          "properties": {
+            "glow": {
+              "description": "Soft glow around the cursor that grows with speed.",
+              "enum": [
+                "on",
+                "off",
+                "default"
+              ],
+              "type": "string"
+            },
+            "magnet": {
+              "description": "Target glow when the `magnetic` style locks on.",
+              "enum": [
+                "on",
+                "off",
+                "default"
+              ],
+              "type": "string"
+            },
+            "ripple": {
+              "description": "Ring that expands from the hotspot on click.",
+              "enum": [
+                "on",
+                "off",
+                "default"
+              ],
+              "type": "string"
+            },
+            "squish": {
+              "description": "Brief scale-down of the cursor on click.",
+              "enum": [
+                "on",
+                "off",
+                "default"
+              ],
+              "type": "string"
+            },
+            "trail": {
+              "description": "Short fading trail behind the cursor.",
+              "enum": [
+                "on",
+                "off",
+                "default"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [],
           "type": "object"
         },
         "end_handle": {
+          "description": "Arc control-point offset from the end, as a fraction of the distance, for\n`signature_arc`, `spring_settle` and `comet_swoop`. Clamped to 0..1 (default 0.3).",
           "type": "number"
         },
         "glide_duration_ms": {
+          "description": "Move duration in milliseconds for `fixed` timing (1430 ms when 0, the default). A\nnonzero value with `native` or the default `steady` timing also fixes the duration.\nClamped to 0..5000.",
           "type": "number"
         },
         "idle_hide_ms": {
+          "description": "Hide the cursor after this many idle milliseconds; 0 never hides it. Clamped to\n0..60000 (default 15000).",
           "type": "number"
         },
         "session": {
+          "description": "Public label of the session that owns the cursor. Omitted or null motion fields keep\ntheir current value.",
           "type": "string"
         },
         "spring": {
+          "description": "Arrival spring damping for `classic`: 1 is critically damped, 0.3 is bouncy. Clamped\nto 0.3..1 (default 0.72).",
           "type": "number"
         },
         "start_handle": {
+          "description": "Arc control-point offset from the start, as a fraction of the distance, for\n`signature_arc`, `spring_settle` and `comet_swoop`. Clamped to 0..1 (default 0.3).",
           "type": "number"
         },
         "style": {
+          "description": "Trajectory style. `signature_arc` (default) is one arc with a small follow-through;\n`spring_settle` lands with one soft bounce; `magnetic` is pulled into the target;\n`comet_swoop` is a wide arc with a short trail; `adaptive` picks a careful approach for\nsmall targets and a swoop for long moves; `classic` is the previous Dubins glide. When\nthe theme's reduced motion is on, every move is a short straight glide with no effects.",
           "enum": [
             "signature_arc",
             "spring_settle",
@@ -1025,6 +1523,7 @@
           "type": "string"
         },
         "timing": {
+          "description": "`steady` (default) keeps the style's timing but makes every move take at least 600 ms,\nwith a gentler ease; `relaxed` and `calm` do the same with a 450 or 750 ms floor.\n`native` uses the style's own timing; `fitts` scales the move time with distance and\ntarget size; `deliberate` is a slower Fitts curve (450..1300 ms); `fixed` uses\nglide_duration_ms (1430 ms when 0).",
           "enum": [
             "native",
             "fitts",
@@ -1037,50 +1536,64 @@
           "type": "string"
         },
         "turn_radius": {
+          "description": "Minimum turning radius of the `classic` glide path, in points; smaller turns tighter.\nClamped to 1..1000 (default 80).",
           "type": "number"
         }
       },
       "required": [
         "session"
-      ]
+      ],
+      "type": "object"
     },
     "set_value": {
+      "additionalProperties": false,
       "properties": {
+        "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
+          "enum": [
+            "background",
+            "foreground"
+          ],
+          "type": "string"
+        },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
         "pid": {
+          "description": "Target process ID. Optional with element_token (the token carries the pid).",
           "type": "integer"
         },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
-        },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "value": {
+          "description": "New value. Written through AT-SPI EditableText/Value when the element exposes them; otherwise (GTK2 spin scales, VCL spin buttons) the field is clicked with the session's real pointer, its text selected and replaced through the virtual keyboard and committed with Tab, then read back.",
           "type": "string"
         },
         "window_id": {
+          "description": "Omit when element_token is supplied (the token carries it).",
           "type": "integer"
         }
       },
       "required": [
         "value"
-      ]
+      ],
+      "type": "object"
     },
     "start_session": {
+      "additionalProperties": true,
       "properties": {
         "capture_scope": {
+          "description": "Deprecated compatibility policy. New callers select window or desktop\nmodality on each action instead of storing it on the session.",
           "enum": [
             "auto",
             "window",
@@ -1089,27 +1602,189 @@
           "type": "string"
         },
         "cursor_badge": {
+          "additionalProperties": false,
+          "description": "Optional initial cursor badge settings. The host applies them before the cursor is\nfirst made visible. Omitted fields keep the session's current value; a new session\nshows its label. A later `set_agent_cursor_badge` call wins.",
+          "properties": {
+            "show_session_label": {
+              "description": "`false` hides the session label text beneath the cursor, including its initial and\nhover reveals. The cursor and its delivery and target chips still show. Omit to keep\nthe current value (`true` for a new session).",
+              "type": "boolean"
+            }
+          },
+          "required": [],
           "type": "object"
         },
         "cursor_motion": {
+          "additionalProperties": false,
+          "description": "Optional initial cursor motion (style, timing, effects and tuning). The host applies it\nbefore the cursor is first made visible. A later `set_agent_cursor_motion` call wins;\nthis wins over the saved default (`cursor.motion.*` in the driver config) and the\nbuilt-in `signature_arc`. Reduced motion always wins.",
+          "properties": {
+            "arc_flow": {
+              "description": "Added to the arc asymmetry of `signature_arc`, `spring_settle` and `comet_swoop`:\npositive moves the apex toward the destination. Clamped to -1..1 (default 0).",
+              "type": "number"
+            },
+            "arc_size": {
+              "description": "Scales the arc of `signature_arc`, `spring_settle` and `comet_swoop`: 0.25 (default)\nkeeps the style's arc, 0 is a straight line, 0.5 doubles it. Clamped to 0..1.",
+              "type": "number"
+            },
+            "dwell_after_click_ms": {
+              "description": "Pause after a click animation, in milliseconds. Clamped to 0..5000 (default 80).",
+              "type": "number"
+            },
+            "effects": {
+              "additionalProperties": false,
+              "description": "Turn effects on or off. Omit a field to keep it; `\"default\"` restores the style default.",
+              "properties": {
+                "glow": {
+                  "description": "Soft glow around the cursor that grows with speed.",
+                  "enum": [
+                    "on",
+                    "off",
+                    "default"
+                  ],
+                  "type": "string"
+                },
+                "magnet": {
+                  "description": "Target glow when the `magnetic` style locks on.",
+                  "enum": [
+                    "on",
+                    "off",
+                    "default"
+                  ],
+                  "type": "string"
+                },
+                "ripple": {
+                  "description": "Ring that expands from the hotspot on click.",
+                  "enum": [
+                    "on",
+                    "off",
+                    "default"
+                  ],
+                  "type": "string"
+                },
+                "squish": {
+                  "description": "Brief scale-down of the cursor on click.",
+                  "enum": [
+                    "on",
+                    "off",
+                    "default"
+                  ],
+                  "type": "string"
+                },
+                "trail": {
+                  "description": "Short fading trail behind the cursor.",
+                  "enum": [
+                    "on",
+                    "off",
+                    "default"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "end_handle": {
+              "description": "Arc control-point offset from the end, as a fraction of the distance, for\n`signature_arc`, `spring_settle` and `comet_swoop`. Clamped to 0..1 (default 0.3).",
+              "type": "number"
+            },
+            "glide_duration_ms": {
+              "description": "Move duration in milliseconds for `fixed` timing (1430 ms when 0, the default). A\nnonzero value with `native` or the default `steady` timing also fixes the duration.\nClamped to 0..5000.",
+              "type": "number"
+            },
+            "idle_hide_ms": {
+              "description": "Hide the cursor after this many idle milliseconds; 0 never hides it. Clamped to\n0..60000 (default 15000).",
+              "type": "number"
+            },
+            "spring": {
+              "description": "Arrival spring damping for `classic`: 1 is critically damped, 0.3 is bouncy. Clamped\nto 0.3..1 (default 0.72).",
+              "type": "number"
+            },
+            "start_handle": {
+              "description": "Arc control-point offset from the start, as a fraction of the distance, for\n`signature_arc`, `spring_settle` and `comet_swoop`. Clamped to 0..1 (default 0.3).",
+              "type": "number"
+            },
+            "style": {
+              "description": "Trajectory style. `signature_arc` (default) is one arc with a small follow-through;\n`spring_settle` lands with one soft bounce; `magnetic` is pulled into the target;\n`comet_swoop` is a wide arc with a short trail; `adaptive` picks a careful approach for\nsmall targets and a swoop for long moves; `classic` is the previous Dubins glide. When\nthe theme's reduced motion is on, every move is a short straight glide with no effects.",
+              "enum": [
+                "signature_arc",
+                "spring_settle",
+                "magnetic",
+                "comet_swoop",
+                "adaptive",
+                "classic"
+              ],
+              "type": "string"
+            },
+            "timing": {
+              "description": "`steady` (default) keeps the style's timing but makes every move take at least 600 ms,\nwith a gentler ease; `relaxed` and `calm` do the same with a 450 or 750 ms floor.\n`native` uses the style's own timing; `fitts` scales the move time with distance and\ntarget size; `deliberate` is a slower Fitts curve (450..1300 ms); `fixed` uses\nglide_duration_ms (1430 ms when 0).",
+              "enum": [
+                "native",
+                "fitts",
+                "fixed",
+                "relaxed",
+                "steady",
+                "calm",
+                "deliberate"
+              ],
+              "type": "string"
+            },
+            "turn_radius": {
+              "description": "Minimum turning radius of the `classic` glide path, in points; smaller turns tighter.\nClamped to 1..1000 (default 80).",
+              "type": "number"
+            }
+          },
+          "required": [],
           "type": "object"
         },
         "cursor_theme": {
+          "additionalProperties": true,
+          "description": "Optional initial cursor theme. The host applies it before the cursor is\nfirst made visible, avoiding a flash of the default theme.",
+          "properties": {
+            "reduced_motion": {
+              "default": "auto",
+              "enum": [
+                "auto",
+                "on",
+                "off"
+              ],
+              "type": "string"
+            },
+            "theme_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "theme_id"
+          ],
           "type": "object"
         },
         "session": {
+          "description": "Optional stable public label for this run (e.g. \"research-run-1\").\nWhen omitted, the authenticated transport lease's implicit session is\ncreated or returned.",
           "type": "string"
         }
-      }
+      },
+      "required": [],
+      "type": "object"
     },
     "type_text": {
+      "additionalProperties": false,
       "properties": {
+        "coordinate_frame": {
+          "description": "Frame of x/y (and from_x/from_y/to_x/to_y). Default \"window\": window-local screenshot pixels as returned by get_window_state. \"desktop\": full-screen pixels as returned by get_desktop_state, translated to the target window. Passing scope:\"desktop\" together with pid/window_id means the same thing.",
+          "enum": [
+            "window",
+            "desktop"
+          ],
+          "type": "string"
+        },
         "delay_ms": {
+          "description": "Milliseconds between characters. Default 0 sends batched key events (up to 16 per batch; Return and Tab stay real key presses). A positive value sends one key per character with this pause, for debounced search boxes and autocomplete.",
           "maximum": 200,
           "minimum": 0,
           "type": "integer"
         },
         "delivery_mode": {
+          "default": "background",
+          "description": "Input delivery mode. 'background' (default) never activates or raises the target window. On X11 it injects via XTEST / the XInput2 master pointer (no focus steal). On Wayland it goes through libei + xdg-desktop-portal, which injects to the compositor's input focus — Wayland's security model has no per-window background targeting, so a specific non-focused window cannot be aimed at; when no libei backend is available the tool returns a structured background_unavailable error. 'foreground' is the explicit escalation: activate the target (X11 _NET_ACTIVE_WINDOW; Wayland compositor activate), inject, then restore the prior active window — a brief focus swap unless the target was already active. Matches the macOS / Windows delivery_mode surface.",
           "enum": [
             "background",
             "foreground"
@@ -1117,21 +1792,21 @@
           "type": "string"
         },
         "element_token": {
+          "description": "Element handle `<snapshot_id>:<row>` from get_window_state: row `[11]` of snapshot s0000002a is \"s0000002a:11\".",
           "pattern": "^s[0-9a-f]{8}:[0-9]+$",
           "type": "string"
         },
-        "pid": {
-          "type": "integer"
+        "literal": {
+          "description": "Type text exactly as given; by default a trailing run of unbalanced agent-protocol closing tags is dropped.",
+          "type": "boolean"
         },
-        "post_action_wait": {
-          "enum": [
-            "default",
-            "none"
-          ],
-          "type": "string"
+        "pid": {
+          "description": "Target process ID. Omit with scope \"desktop\" to type into the focused application.",
+          "type": "integer"
         },
         "scope": {
           "default": "window",
+          "description": "Use \"desktop\" with no pid to type into the focused application. Default \"window\".",
           "enum": [
             "window",
             "desktop"
@@ -1139,53 +1814,93 @@
           "type": "string"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "target": {
+          "additionalProperties": true,
+          "description": "Preferred per-call target: an exact window (`kind=\"window\"`, `pid`, `window_id`) or the\nprimary desktop (`kind=\"desktop\"`, `display_id=\"primary\"`).",
+          "properties": {
+            "display_id": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "window",
+                "desktop"
+              ],
+              "type": "string"
+            },
+            "pid": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window_id": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind"
+          ],
           "type": "object"
         },
         "text": {
+          "description": "Text to type.",
           "type": "string"
         },
         "ui_tree_revision": {
+          "description": "The `ui_tree_revision` of the get_window_state read this action was planned from. The action is refused with `stale_revision`, before any input is delivered, when a later read of the same window saw the tree change or the driver has no revision for the window. It covers changes a read has observed: the driver does not watch the window between reads.",
           "minimum": 0,
           "type": "integer"
         },
         "window_id": {
+          "description": "Window id from list_windows. Required with x/y; optional with element_token (the token carries it).",
           "type": "integer"
         },
         "x": {
+          "description": "Pixel X of the field to type into — the element px action form. Pass x,y (no element_token) and the tool pixel-clicks there to establish real renderer focus, then types. Use for Chromium/Electron inputs the AX path can't reach. Window-local pixels of the target window's own get_window_state screenshot by default (same convention as click); for get_desktop_state pixels pass scope:\"desktop\" (or coordinate_frame:\"desktop\") — a bare pid+x/y is otherwise misinterpreted as window-local and can focus the wrong widget.",
           "type": "number"
         },
         "y": {
+          "description": "Pixel Y of the field (see x).",
           "type": "number"
         }
       },
       "required": [
         "text"
-      ]
+      ],
+      "type": "object"
     },
     "zoom": {
+      "additionalProperties": false,
       "properties": {
         "pid": {
+          "description": "Optional target pid. When omitted, the driver resolves the unique current snapshot for this session and window.",
           "type": "integer"
         },
         "session": {
+          "description": "For multi-call work, prefer a short public session label and repeat it on every call that accepts it.",
           "type": "string"
         },
         "window_id": {
+          "description": "Window id of the window captured by get_window_state.",
           "type": "integer"
         },
         "x1": {
+          "description": "Left edge of the region in window-local screenshot pixels.",
           "type": "number"
         },
         "x2": {
+          "description": "Right edge of the region in window-local screenshot pixels.",
           "type": "number"
         },
         "y1": {
+          "description": "Top edge of the region in window-local screenshot pixels.",
           "type": "number"
         },
         "y2": {
+          "description": "Bottom edge of the region in window-local screenshot pixels.",
           "type": "number"
         }
       },
@@ -1195,7 +1910,8 @@
         "y1",
         "x2",
         "y2"
-      ]
+      ],
+      "type": "object"
     }
   }
 }

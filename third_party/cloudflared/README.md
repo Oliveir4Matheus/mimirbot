@@ -1,19 +1,20 @@
 # cloudflared release provenance
 
-MimirBot stages the official `cloudflared` 2026.10.3 executable as a separate
+MimirBot stages the official `cloudflared` 2026.12.2 executable as a separate
 process. The binaries come from Cloudflare's official GitHub release:
 
-<https://github.com/cloudflare/cloudflared/releases/tag/2026.10.3>
+<https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2>
 
 `scripts/prepare-cloudflared.mjs` verifies these SHA-256 digests before an
 executable can be staged:
 
 | OpenMausBot target | Release asset | Release asset SHA-256 | Extracted executable SHA-256 |
 | --- | --- | --- | --- |
-| macOS arm64 | `cloudflared-darwin-arm64.tgz` | `9042c2c5d8b2de78e60f313d5fb31b6c5c1cebde787a3caf1f2c9588084ac442` | `b61054d3d6326ea558cb49826eebf5676e0d0a36d51b546975096ca3e0e3c89d` |
-| macOS x64 | `cloudflared-darwin-amd64.tgz` | `f1727723c586500e2092368ae21871b3df7ddfd2cb097f22d81bee4a9c458bb4` | `b0f770e1e0b281399a57219b840fd8eef1cc25387a404124248157ea2073727a` |
-| Linux x64 | `cloudflared-linux-amd64` | `fcfb02b575a52ca1af2e3267af4e1517bcdeb30ac48c834c69abaed3c0576ad2` | same as release asset |
-| Windows x64 | `cloudflared-windows-amd64.exe` | `c29eee2b121f5436a642eed69fd9767da7e7b8c510fa50aaa130337f931357b5` | same as release asset |
+| macOS arm64 | `cloudflared-darwin-arm64.tgz` | `9a01239dc2fbdb1af4b7ea7230db612069ae2e6a2ca4466ee70e18b04b7156e3` | `fc141a98e7ea45a691b9c5b72fde614b1e5f17bf4ae3e499084a8da6d6595082` |
+| macOS x64 | `cloudflared-darwin-amd64.tgz` | `f64432dc7b116f78f70853900cc2bb2fd8bc2d9b38acd704b23dcdce2cacfa97` | `9baf2bba0c2d8e7cf4e78e7a452cd69a045d4c02d4b46e2267d2bb8e5230bbe7` |
+| Linux x64 | `cloudflared-linux-amd64` | `758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2` | same as release asset |
+| Linux arm64 | `cloudflared-linux-arm64` | `4dcab96c353485a9b7f3919c2762f2875560553469460c821a696b6f16e2d947` | same as release asset |
+| Windows x64 | `cloudflared-windows-amd64.exe` | `6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264` | same as release asset |
 
 The staged executables are generated build output and are intentionally not
 checked into git. Set `OMB_CLOUDFLARED_ARCHIVE_DIR` to a directory containing

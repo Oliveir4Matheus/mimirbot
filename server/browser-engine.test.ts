@@ -584,42 +584,41 @@ describe("restoring exactly one browser profile", () => {
 });
 
 describe("finding the browser engine", () => {
-  it("pins the native-verified Windows revision in both download and desktop manifests", () => {
+  it("pins the official Windows asset alongside the other platforms", () => {
     const asset = resolveAgentBrowserReleaseAsset("win32", "x64")!;
     expect(asset).toEqual({
-      target: "win32-x64", version: "0.36.0-omb.2",
-      asset: "agent-browser-win32-x64-0.36.0-omb.2.exe",
-      url: "https://github.com/Oliveir4Matheus/mimirbot/releases/download/v0.1.162/agent-browser-win32-x64-0.36.0-omb.2.exe",
-      bytes: 13806080, sha256: "0d61443dd06f7bf1b26b4a99847d08acdb9e05b5a8d720bbf7306194e6524878",
+      target: "win32-x64", asset: "agent-browser-win32-x64.exe",
+      bytes: 25354752, sha256: "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29",
     });
-    expect(agentBrowserReleaseVersion(asset)).toBe("0.36.0-omb.2");
+    expect(agentBrowserReleaseVersion(asset)).toBe("0.45.1");
+    expect(agentBrowserReleaseUrl(asset)).toBe("https://github.com/vercel-labs/agent-browser/releases/download/v0.45.1/agent-browser-win32-x64.exe");
     expect(browserBundleSpec("win32-x64").engine).toEqual({
-      version: asset.version, asset: asset.asset, url: asset.url,
+      version: "0.45.1", asset: asset.asset, url: agentBrowserReleaseUrl(asset),
       bytes: asset.bytes, sha256: asset.sha256, executable: "agent-browser.exe",
     });
-    for (const [platform, arch] of [["darwin", "arm64"], ["darwin", "x64"], ["linux", "arm64"], ["linux", "x64"]] as const) {
-      expect(agentBrowserReleaseVersion(resolveAgentBrowserReleaseAsset(platform, arch))).toBe("0.37.0");
+    for (const [platform, arch] of [["darwin", "arm64"], ["darwin", "x64"], ["linux", "arm64"], ["linux", "x64"], ["win32", "x64"]] as const) {
+      expect(agentBrowserReleaseVersion(resolveAgentBrowserReleaseAsset(platform, arch))).toBe("0.45.1");
     }
   });
 
-  it("does not reuse a pre-fix Windows managed install for a revised release", () => {
+  it("does not reuse a managed install from an older browser release", () => {
     const dataDir = join(tmpdir(), "omb-versioned-browser-fixture");
-    const old = join(dataDir, "tools", "agent-browser", "0.36.0", "agent-browser.exe");
+    const old = join(dataDir, "tools", "agent-browser", "0.37.0", "agent-browser.exe");
     const revised = pinnedBinaryPath(dataDir, "win32", "x64");
-    expect(revised).toBe(join(dataDir, "tools", "agent-browser", "0.36.0-omb.2", "agent-browser.exe"));
+    expect(revised).toBe(join(dataDir, "tools", "agent-browser", "0.45.1", "agent-browser.exe"));
     const files = new Set([old]);
     const options = { dataDir, platform: "win32" as const, arch: "x64", env: { PATH: "" }, exists: (file: string) => files.has(file) };
     expect(resolveAgentBrowserBinary(options)).toBeNull();
     files.add(revised);
-    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: revised, version: "0.36.0-omb.2" });
+    expect(browserEngineStatus(options)).toMatchObject({ kind: "ready", binaryPath: revised, version: "0.45.1" });
     expect(resolveAgentBrowserBinary({ ...options, env: { PATH: "", OMB_AGENT_BROWSER_PATH: old } })).toBe(old);
   });
 
   it("retains default upstream versions and permits a pinned platform-specific asset URL", () => {
     const official = resolveAgentBrowserReleaseAsset("linux", "x64")!;
     expect(agentBrowserReleaseVersion(official)).toBe(AGENT_BROWSER_VERSION);
-    const revised = { ...official, version: "0.36.0-omb.1", url: "https://example.invalid/releases/download/fixed/fixture.exe" };
-    expect(agentBrowserReleaseVersion(revised)).toBe("0.36.0-omb.1");
+    const revised = { ...official, version: "0.45.1-omb.1", url: "https://example.invalid/releases/download/fixed/fixture.exe" };
+    expect(agentBrowserReleaseVersion(revised)).toBe("0.45.1-omb.1");
     expect(agentBrowserReleaseUrl(revised)).toBe(revised.url);
   });
 

@@ -643,6 +643,7 @@ describe("VPS computer", () => {
       vpsContainerName(BOT_ID),
       "/usr/local/libexec/openmausbot/cua-driver",
       "mcp",
+      "--legacy-mcp",
       "--socket",
       "/run/user/1000/openmausbot-cua.sock",
     ]);

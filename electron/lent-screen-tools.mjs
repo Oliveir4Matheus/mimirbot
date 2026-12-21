@@ -1,4 +1,4 @@
-// From cua-driver 0.63.3 `describe` schemas, keeping only arguments that observe or operate the screen: nothing that names
+// From cua-driver 0.81.1 `dump-docs` schemas, keeping only arguments that observe or operate the screen: nothing that names
 // a path, command line, port or system prompt. Unlisted tools and arguments are refused, so a newer driver lends nothing new.
 // 0.41 addresses elements by element_token only and keys its agent cursor by session; set_agent_cursor_style is gone.
 const ID = { type: "string", max: 200 };
@@ -24,7 +24,7 @@ const tab = { target_id: ID, tab_id: ID, session: ID };
 
 export const LENT_SCREEN_ARGUMENTS = Object.freeze({
   bring_to_front: { pid: INTEGER, window_id: INTEGER },
-  click: { ...target, ...element, ...at, action: oneOf("press", "show_menu", "pick", "confirm", "cancel", "open"), button: BUTTON, count: INTEGER, delivery_mode: DELIVERY, from_zoom: BOOLEAN, modifier: KEYS, scope: SCOPE },
+  click: { ...target, ...element, ...at, button: BUTTON, count: INTEGER, delivery_mode: DELIVERY, from_zoom: BOOLEAN, modifier: KEYS, scope: SCOPE },
   double_click: { ...target, ...element, ...at, delivery_mode: DELIVERY },
   right_click: { ...target, ...element, ...at, delivery_mode: DELIVERY, modifier: KEYS },
   drag: { ...target, button: BUTTON, delivery_mode: DELIVERY, duration_ms: INTEGER, from_x: NUMBER, from_y: NUMBER, from_zoom: BOOLEAN, modifier: KEYS, scope: SCOPE, steps: INTEGER, to_x: NUMBER, to_y: NUMBER },
@@ -34,7 +34,7 @@ export const LENT_SCREEN_ARGUMENTS = Object.freeze({
   press_key: { ...target, ...element, ...at, delivery_mode: DELIVERY, key: ID, modifiers: KEYS, scope: SCOPE },
   type_text: { ...target, ...element, ...at, delay_ms: INTEGER, delivery_mode: DELIVERY, scope: SCOPE, text: TEXT },
   set_value: { ...target, ...element, value: TEXT },
-  launch_app: { bundle_id: ID, name: ID, creates_new_application_instance: BOOLEAN, urls: WEB_URLS },
+  launch_app: { bundle_id: ID, name: ID, urls: WEB_URLS },
   list_apps: {},
   list_windows: { on_screen_only: BOOLEAN, pid: INTEGER },
   get_window_state: { ...target, capture_mode: oneOf("ax", "vision"), include_screenshot: BOOLEAN, max_depth: INTEGER, max_elements: INTEGER, query: LABEL },

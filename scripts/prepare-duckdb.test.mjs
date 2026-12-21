@@ -82,7 +82,7 @@ describe("the pin", () => {
   it("requires an exact x.y.z-r.n version of @duckdb/node-api", () => {
     const { root } = flatInstall();
     expect(pinnedDuckdbVersion(root)).toBe(PIN);
-    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: { "@duckdb/node-api": "^1.5.6-r.1" } }));
+    fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: { "@duckdb/node-api": "^2.0.1-r.1" } }));
     expect(() => pinnedDuckdbVersion(root)).toThrow(/exact x\.y\.z-r\.n/);
     fs.writeFileSync(path.join(root, "package.json"), JSON.stringify({ dependencies: {} }));
     expect(() => pinnedDuckdbVersion(root)).toThrow(/found nothing/);

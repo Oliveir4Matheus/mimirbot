@@ -1,10 +1,10 @@
-# Cua Driver 0.63.3 third-party notices
+# Cua Driver 0.81.1 third-party notices
 
-MimirBot redistributes two executables from the official Cua Driver 0.63.3 Linux x64 release: `cua-driver` and `cua-cursor-theme`.
+MimirBot redistributes two executables from the official Cua Driver 0.81.1 Linux x64 release: `cua-driver` and `cua-cursor-theme`.
 
-- Upstream source commit: [`4d37ba81f116c42285254bfcd6c8bc0c784ec8e2`](https://github.com/trycua/cua/commit/4d37ba81f116c42285254bfcd6c8bc0c784ec8e2)
-- Upstream `Cargo.lock` SHA-256: `e08b5e11ca901174a50b1f02fe3c8df2ad44d7bb89f399b28e9ce72008e68973`
-- Release archive SHA-256: `b971e8a2ed66f731337e5a315b7c15e657a1aeb1bf9fadf31384c43f652b5d78`
+- Upstream source commit: [`feb50f0db82006a4253d083696acafbe4ed3af5b`](https://github.com/trycua/cua/commit/feb50f0db82006a4253d083696acafbe4ed3af5b)
+- Upstream `Cargo.lock` SHA-256: `c41e5b789a9c525b4fc1ccb1e1a5ac9bbf259e96952e423a04445a3ee9e3f0f0`
+- Release archive SHA-256: `8df5b60b3f552e0f9800d606a029deb08e33cd2ac6d5e05b39f6cc791fd38707`
 - Cua's eleven workspace components remain under the accompanying MIT `LICENSE.md`.
 - The embedded Inter 4.001 font remains under the accompanying SIL OFL 1.1 `Inter-OFL-1.1.txt`.
 - Full license texts and attribution for all 388 crates.io packages and Inter are in `THIRD_PARTY_LICENSES.html`.
@@ -36,17 +36,17 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 
 | Package | Version | License |
 |---|---:|---|
-| cua-cursor-motion | 0.63.3 | MIT |
-| cua-driver | 0.63.3 | MIT |
-| cua-driver-contract | 0.63.3 | MIT |
-| cua-driver-core | 0.63.3 | MIT |
-| cua-driver-sdk | 0.63.3 | MIT |
-| cursor-overlay | 0.63.3 | MIT |
-| cursor-theme-cli | 0.63.3 | MIT |
-| platform-linux | 0.63.3 | MIT |
-| cua-agent-setup | 0.31.1 | MIT |
-| cua-home | 0.31.1 | MIT |
-| cua-telemetry | 0.31.1 | MIT |
+| cua-cursor-motion | 0.81.1 | MIT |
+| cua-driver | 0.81.1 | MIT |
+| cua-driver-contract | 0.81.1 | MIT |
+| cua-driver-core | 0.81.1 | MIT |
+| cua-driver-sdk | 0.81.1 | MIT |
+| cursor-overlay | 0.81.1 | MIT |
+| cursor-theme-cli | 0.81.1 | MIT |
+| platform-linux | 0.81.1 | MIT |
+| cua-agent-setup | 0.32.0 | MIT |
+| cua-home | 0.32.0 | MIT |
+| cua-telemetry | 0.32.0 | MIT |
 
 ### crates.io release-build inventory
 
@@ -393,12 +393,12 @@ The registry inventory is the union of two root-scoped `cargo-about 0.8.4` graph
 | version_check | 0.9.5 | MIT OR Apache-2.0 | `0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a` |
 | vsimd | 0.8.0 | MIT | `5c3082ca00d5a5ef149bb8b555a72ae84c9c59f7250f013ac822ac2e49b19c64` |
 | wayland-backend | 0.3.15 | MIT | `2857dd20b54e916ec7253b3d6b4d5c4d7d4ca2c33c2e11c6c76a99bd8744755d` |
-| wayland-client | 0.31.14 | MIT | `645c7c96bb74690c3189b5c9cb4ca1627062bb23693a4fad9d8c3de958260144` |
+| wayland-client | 0.32.04 | MIT | `645c7c96bb74690c3189b5c9cb4ca1627062bb23693a4fad9d8c3de958260144` |
 | wayland-protocols-plasma | 0.3.12 | MIT AND LGPL-2.1-or-later | `2b6d8cf1eb2c1c31ed1f5643c88a6e53538129d4af80030c8cabd1f9fa884d91` |
 | wayland-protocols-wlr | 0.3.12 | MIT | `eb04e52f7836d7c7976c78ca0250d61e33873c34156a2a1fc9474828ec268234` |
 | wayland-protocols | 0.32.12 | MIT | `563a85523cade2429938e790815fd7319062103b9f4a2dc806e9b53b95982d8f` |
-| wayland-scanner | 0.31.10 | MIT | `9c324a910fd86ebdc364a3e61ec1f11737d3b1d6c273c0239ee8ff4bc0d24b4a` |
-| wayland-sys | 0.31.11 | MIT | `d8eab23fefc9e41f8e841df4a9c707e8a8c4ed26e944ef69297184de2785e3be` |
+| wayland-scanner | 0.32.00 | MIT | `9c324a910fd86ebdc364a3e61ec1f11737d3b1d6c273c0239ee8ff4bc0d24b4a` |
+| wayland-sys | 0.32.01 | MIT | `d8eab23fefc9e41f8e841df4a9c707e8a8c4ed26e944ef69297184de2785e3be` |
 | webpki-roots | 1.0.10 | CDLA-Permissive-2.0 | `1c1c8e20c8a38fc7d65abfe74eb7280e4aa667e8eec8bc84996d2874810748d9` |
 | winnow | 0.7.15 | MIT | `df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945` |
 | winnow | 1.0.3 | MIT | `0592e1c9d151f854e6fd382574c3a0855250e1d9b2f99d9281c6e6391af352f1` |

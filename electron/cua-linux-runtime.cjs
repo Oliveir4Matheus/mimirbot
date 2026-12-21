@@ -782,7 +782,7 @@ function createLinuxCuaRuntime({
           },
           mcp: {
             command: inspected.path,
-            args: ["mcp", "--embedded", "--socket", socketPath],
+            args: ["mcp", "--legacy-mcp", "--embedded", "--socket", socketPath],
             env: {
               CUA_DRIVER_EMBEDDED: "1",
               CUA_DRIVER_HOST_BUNDLE_ID: HOST_BUNDLE_ID,

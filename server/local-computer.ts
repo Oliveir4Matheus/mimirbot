@@ -195,7 +195,7 @@ export function decodeLinuxDescriptor(value: LinuxConnectionDescriptor): LocalCo
   if (
     typeof driver.path !== "string" ||
     !isAbsolute(driver.path) ||
-    driver.version !== "0.63.3" ||
+    driver.version !== "0.81.1" ||
     !["bundled", "environment", "user-local", "path"].includes(String(driver.source)) ||
     driver.manifestSchema !== "1" ||
     !validDriverFileIdentity(driver.fileIdentity) ||
@@ -209,11 +209,12 @@ export function decodeLinuxDescriptor(value: LinuxConnectionDescriptor): LocalCo
     daemon.mcpProtocolVersion !== "2025-06-18" ||
     mcp.command !== driver.path ||
     !Array.isArray(mcp.args) ||
-    mcp.args.length !== 4 ||
+    mcp.args.length !== 5 ||
     mcp.args[0] !== "mcp" ||
-    mcp.args[1] !== "--embedded" ||
-    mcp.args[2] !== "--socket" ||
-    mcp.args[3] !== daemon.socketPath ||
+    mcp.args[1] !== "--legacy-mcp" ||
+    mcp.args[2] !== "--embedded" ||
+    mcp.args[3] !== "--socket" ||
+    mcp.args[4] !== daemon.socketPath ||
     !mcp.env ||
     typeof mcp.env !== "object" ||
     Array.isArray(mcp.env) ||

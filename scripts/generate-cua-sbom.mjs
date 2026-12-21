@@ -27,17 +27,17 @@ if (
   );
 }
 
-const SOURCE_COMMIT = "4d37ba81f116c42285254bfcd6c8bc0c784ec8e2";
+const SOURCE_COMMIT = "feb50f0db82006a4253d083696acafbe4ed3af5b";
 const SOURCE_ROOT = `https://github.com/trycua/cua/tree/${SOURCE_COMMIT}/libs/cua-driver/rust`;
-const RELEASE_VERSION = "0.63.3";
+const RELEASE_VERSION = "0.81.1";
 const ARCHIVE_SHA256 =
-  "b971e8a2ed66f731337e5a315b7c15e657a1aeb1bf9fadf31384c43f652b5d78";
+  "8df5b60b3f552e0f9800d606a029deb08e33cd2ac6d5e05b39f6cc791fd38707";
 const DRIVER_SHA256 =
-  "093ebb94fd15b6c0a1b2b39794279d3531a1d4cd20a2864e142455193329b3e7";
+  "583e9f3eb54a9b8bb583fbfab919dd27fb008dff38aa2e6529479fef2c6fc6ce";
 const CURSOR_THEME_SHA256 =
-  "d537a56473730abf25161d851e50ea2bfd816da74738b90ce6525605ddb9fcbf";
+  "a4d5425d10372cda5dce60faf283a03392fccb831bf2546e7b9a358d5fe1148d";
 const CARGO_LOCK_SHA256 =
-  "e08b5e11ca901174a50b1f02fe3c8df2ad44d7bb89f399b28e9ce72008e68973";
+  "c41e5b789a9c525b4fc1ccb1e1a5ac9bbf259e96952e423a04445a3ee9e3f0f0";
 const INTER_LICENSE_SHA256 =
   "ecfea75d8a36217d19528567070745a516072ffe907c9fffecbab92eb3b6fc59";
 const INTER_FONT_SHA256 =
@@ -53,7 +53,7 @@ const EXPECTED_REGISTRY_UNION_COUNT = 388;
 // cua-agent-setup, cua-home and cua-telemetry live in the separate libs/cua
 // workspace and carry that workspace's version; every other Cua package is
 // versioned with the driver.
-const CUA_WORKSPACE_VERSION = "0.31.1";
+const CUA_WORKSPACE_VERSION = "0.32.0";
 const CUA_WORKSPACE_PACKAGES = Object.freeze(["cua-agent-setup", "cua-home", "cua-telemetry"]);
 const EXPECTED_DRIVER_LOCAL = Object.freeze([
   `cua-agent-setup@${CUA_WORKSPACE_VERSION}`,
