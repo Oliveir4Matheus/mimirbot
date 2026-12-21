@@ -3,7 +3,7 @@ import type { SidebarDensity } from "@/lib/sidebar-preferences";
 import { useStore } from "@/state/store";
 
 import { CloudUsageCard } from "./CloudUsageMeter";
-import { SidebarBottomButtons, SidebarFooterNav } from "./SidebarFooterNav";
+import { SidebarAppsButton, SidebarBottomButtons, SidebarFooterNav, SidebarPublishedAppsButton } from "./SidebarFooterNav";
 import { phoneSettingsAction, SidebarPhoneButton } from "./SidebarPhoneButton";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { UpdateIndicator } from "./UpdateIndicator";
@@ -15,6 +15,8 @@ export function SidebarFooter({ density, toolsCollapsed, onToggleTools }: { dens
       <SidebarFooterNav density={density} collapsed={toolsCollapsed} onToggleCollapsed={onToggleTools} />
       {density === "icons" ? (
         <>
+          <SidebarPublishedAppsButton />
+          <SidebarAppsButton />
           <SidebarPhoneButton density={density} onOpen={() => dispatch(phoneSettingsAction())} />
           <div className="flex flex-col items-center justify-center gap-1">
             <UpdateIndicator />

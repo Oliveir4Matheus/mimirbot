@@ -66,6 +66,7 @@ export function BotText({
   mentionPeers,
   mentionPerson,
   delivered,
+  attachedFiles,
 }: {
   text: string;
   botId: string;
@@ -74,6 +75,7 @@ export function BotText({
   mentionPeers?: readonly MentionPeer[];
   mentionPerson?: MentionPerson;
   delivered?: DeliveredFiles;
+  attachedFiles?: readonly string[];
 }) {
   return (
     <div
@@ -89,6 +91,7 @@ export function BotText({
         mentionPerson={mentionPerson}
         message={{ threadId, messageId }}
         delivered={delivered}
+        attachedFiles={attachedFiles}
       />
     </div>
   );
