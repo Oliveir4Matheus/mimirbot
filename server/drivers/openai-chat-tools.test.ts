@@ -1352,7 +1352,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     await f.start({ integrations: integrations(42) });
     expect(await f.completed()).toMatchObject({ ok: true });
     const names = f.requests[0].tools!.map((tool) => tool.function.name);
-    expect(names).toHaveLength(115);
+    expect(names).toHaveLength(107);
     expect(names).toContain("ask_user");
     expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 42)));
     expect(names).toEqual(expect.arrayContaining(["computer_click", "computer_type_text", "computer_get_window_state"]));
@@ -1372,13 +1372,13 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     expect(names).toHaveLength(128);
     expect(names.at(-1)).toBe("ask_user");
     expect(f.recorder.events).toContainEqual(expect.objectContaining({ type: "runtime.notice",
-      message: `"data" listed 2 of 5 tools, "device" listed 0 of 23 tools to fit the model's 128-tool limit; the rest are left out of this turn.` }));
+      message: `"device" listed 5 of 23 tools to fit the model's 128-tool limit; the rest are left out of this turn.` }));
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
   });
 
   it("reaches a configured server past the limit through the tool search, says so in one line, and keeps the bot's tool budget", async () => {
     const f = await fixture((_body, response) => answer(response));
-    await f.start({ botId: "mira", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
+    await f.start({ botId: "mira", integrations: integrations(50, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
     expect(await f.completed()).toMatchObject({ ok: true });
     const names = f.requests[0].tools!.map((tool) => tool.function.name);
     expect(names).toHaveLength(118);
@@ -1397,7 +1397,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await f.start({ botId: "ines", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
+      await f.start({ botId: "ines", integrations: integrations(50, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
       expect(await f.completed()).toMatchObject({ ok: true });
     } finally { console.warn = warn; }
     expect(f.requests.map((request) => request.tools!.length)).toEqual([118, 110]);
@@ -1407,7 +1407,7 @@ describe("a turn with the person's Windows computer, the built-in browser and th
     expect(f.recorder.events.some((event) => event.type === "runtime.error")).toBe(false);
     expect(toolBudgetOf("ines")).toMatchObject({ limit: 110, servers: [{ name: "notes", tools: 14, direct: false }] });
 
-    await f.start({ botId: "ines", integrations: integrations(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
+    await f.start({ botId: "ines", integrations: integrations(50, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }) });
     await f.recorder.until((event) => event.type === "turn.completed" && f.requests.length === 3);
     expect(f.requests[2].tools).toHaveLength(110);
   });

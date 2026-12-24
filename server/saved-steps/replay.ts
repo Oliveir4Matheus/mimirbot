@@ -18,6 +18,15 @@ const stepSummary = (tool: string, label: string) => `${tool} on ${label}`;
 const text = (value: unknown) => (typeof value === "string" ? value : undefined);
 const keyList = (value: unknown) => (Array.isArray(value) && value.every((key) => typeof key === "string") ? value : undefined);
 
+function driverCall(step: RecipeStep, args: Record<string, unknown>): { tool: string; args: Record<string, unknown> } {
+  if (step.tool === "double_click") return { tool: "click", args: { ...args, count: 2 } };
+  if (step.tool === "right_click") return { tool: "click", args: { ...args, button: "right", count: 1 } };
+  if (step.tool !== "hotkey") return { tool: step.tool, args };
+  const { keys, ...target } = args;
+  const chord = keyList(keys) ?? [];
+  return { tool: "press_key", args: { ...target, key: chord.at(-1), modifiers: chord.slice(0, -1) } };
+}
+
 /** The keys a step presses. What a step types is never named: the person's words may hold a secret. */
 function pressed({ tool, args }: RecipeStep): string | undefined {
   if (tool === "hotkey") return keyList(args.keys)?.join("+");
@@ -56,7 +65,8 @@ export async function runSteps(
     if (!allowed) return { kind: "declined", tool: step.tool, label };
     const itemId = newId();
     publish({ ...base(itemId), type: "item.started", itemType: "tool", title: tool, input: summary });
-    const result = await caller.call(step.tool, target.args, signal);
+    const call = driverCall(step, target.args);
+    const result = await caller.call(call.tool, call.args, signal);
     publish({ ...base(itemId), type: "item.completed", itemType: "tool", ok: result.ok, output: result.ok ? "done" : result.error });
     if (!result.ok) return failed(result);
   }

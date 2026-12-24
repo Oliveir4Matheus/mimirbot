@@ -669,7 +669,7 @@ export async function probeAntigravityModels(input: {
   const client = new AntigravityAcpClient(input.runtime, input.profile, input.cwd ?? input.profile.directory);
   try {
     await client.initialize(remaining(), deadline);
-    // Native CLI 1.5.32 opens the system browser on `authenticate`; its sign-in is `acp --login`.
+    // Native CLI 1.6.2 opens the system browser on `authenticate`; its sign-in is `acp --login`.
     if (input.runtime.harnessPath !== null) await client.request("authenticate", { methodId: "oauth-personal" }, remaining());
     const session = await client.request(
       "session/new",

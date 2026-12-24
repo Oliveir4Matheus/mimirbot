@@ -77,9 +77,22 @@ describe("runSteps", () => {
       ["mcp__computer__press_key", 'press_key "return" on Untitled'],
       ["mcp__computer__hotkey", 'hotkey "cmd+shift+s" on Untitled'],
     ]);
-    expect(acted.at(-1)).toEqual(["hotkey", { keys: ["cmd", "shift", "s"], pid: 4242, window_id: 7 }]);
+    expect(acted.at(-1)).toEqual(["press_key", { key: "s", modifiers: ["cmd", "shift"], pid: 4242, window_id: 7 }]);
     expect(events.filter((e) => e.type === "item.started").map((e) => "input" in e && e.input))
       .toEqual(['set_value on "Document" in TextEdit', "press_key on Untitled", "press_key on Untitled", "hotkey on Untitled"]);
+  });
+
+  it("maps saved click gestures to the consolidated driver tools without changing their approvals", async () => {
+    const gestures: Recipe = { ...RECIPE, steps: [
+      { tool: "double_click", args: {}, ...TARGET },
+      { tool: "right_click", args: { modifier: ["shift"] }, ...TARGET },
+    ] };
+    expect(await runSteps(gestures, TURN, deps)).toEqual({ kind: "done" });
+    expect(asked.map(([tool]) => tool)).toEqual(["mcp__computer__double_click", "mcp__computer__right_click"]);
+    expect(acted).toEqual([
+      ["click", { count: 2, pid: 4242, window_id: 7, element_token: "s2-e2" }],
+      ["click", { button: "right", count: 1, modifier: ["shift"], pid: 4242, window_id: 7, element_token: "s3-e2" }],
+    ]);
   });
 
   it("never names what a step types, in its approval, its item or the reply", async () => {

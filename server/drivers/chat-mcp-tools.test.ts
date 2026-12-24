@@ -611,8 +611,9 @@ describe("Chat MCP tool directory", () => {
 });
 
 describe("Chat MCP tool limit", () => {
-  const CORE_COMPUTER = ["click", "double_click", "right_click", "drag", "scroll", "type_text", "press_key", "hotkey", "set_value",
-    "launch_app", "list_apps", "list_windows", "get_window_state", "get_desktop_state", "get_screen_size", "zoom", "invoke_menu"];
+  const CORE_COMPUTER = ["click", "drag", "scroll", "type_text", "press_key", "set_value", "launch_app", "list_apps", "list_windows",
+    "get_window_state", "get_desktop_state", "bring_to_front", "set_window_frame", "kill_app", "clipboard_read", "clipboard_write",
+    "start_session", "end_session", "verify_state", "invoke_menu"];
   function catalog(names: readonly string[]) {
     const { dir, server } = catalogServer(names);
     dirs.push(dir);
@@ -648,20 +649,20 @@ describe("Chat MCP tool limit", () => {
 
   it("lists the computer's own browser tools when the turn has no built-in browser", async () => {
     const { names } = await mount({ localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" } });
-    expect(names).toEqual(expect.arrayContaining(["computer_browser_navigate", "computer_get_browser_state", "computer_click"]));
+    expect(names).toEqual(expect.arrayContaining(["computer_browser_cdp", "computer_get_browser_state", "computer_click"]));
     expect(names).not.toContain("computer_install_ffmpeg");
   });
 
   it("caps built-ins that still overflow instead of failing the turn, keeping the agents server whole and saying what was left out", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const { session, names } = await mount(windowsTurn(51, {
+      const { session, names } = await mount(windowsTurn(59, {
         composio: catalog(syntheticToolNames("router", 14)),
         highlevel: catalog(syntheticToolNames("crm", 20)),
         device: catalog(syntheticToolNames("phone", 23)),
       }));
       expect(names).toHaveLength(127);
-      expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 51)));
+      expect(names).toEqual(expect.arrayContaining(syntheticToolNames("agents_agent", 59)));
       expect(names).toEqual(expect.arrayContaining(CORE_COMPUTER.map((tool) => `computer_${tool}`)));
       expect(names.filter((name) => name.startsWith("data_"))).toEqual(["data_table_1", "data_table_2"]);
       expect(session.skipped).toEqual([]);
@@ -681,17 +682,17 @@ describe("Chat MCP tool limit", () => {
   });
 
   it("reaches a configured server that does not fit beside the built-ins through the tool search, leaving room for ask_user", async () => {
-    const fits = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 13)) } }));
+    const fits = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 21)) } }));
     expect(fits.names).toHaveLength(127);
     expect(fits.session.skipped).toEqual([]);
-    expect(fits.session.budget.servers).toEqual([{ name: "notes", tools: 13, direct: true }]);
-    const over = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 14)) } }));
-    expect(over.names).toHaveLength(117);
+    expect(fits.session.budget.servers).toEqual([{ name: "notes", tools: 21, direct: true }]);
+    const over = await mount(windowsTurn(42, { custom: { notes: catalog(syntheticToolNames("note", 22)) } }));
+    expect(over.names).toHaveLength(109);
     expect(over.names.slice(-3)).toEqual(["mcp_search_tools", "mcp_describe_tool", "mcp_call_tool"]);
     expect(over.session.skipped).toEqual([]);
     expect(over.session.trimmed).toEqual([]);
-    expect(over.session.budget).toEqual({ limit: 128, listed: 117, servers: [{ name: "notes", tools: 14, direct: false }] });
-    await expect(over.session.execute("mcp_call_tool", { name: "notes_note_14", arguments: {} }, new AbortController().signal)).resolves.toEqual({ ok: true, text: "ran note_14" });
+    expect(over.session.budget).toEqual({ limit: 128, listed: 109, servers: [{ name: "notes", tools: 22, direct: false }] });
+    await expect(over.session.execute("mcp_call_tool", { name: "notes_note_22", arguments: {} }, new AbortController().signal)).resolves.toEqual({ ok: true, text: "ran note_22" });
   });
 
   it("keeps room for the tool search when built-ins alone would fill the limit", async () => {
@@ -1101,7 +1102,7 @@ describe("Chat MCP tool limit, fairly shared", () => {
       const session = await mountChatTools({
         localComputer: { ...catalog(CUA_DRIVER_WINDOWS_TOOLS), scope: "local-computer" },
         browser: catalog(syntheticToolNames("agent_browser", 32)),
-        agents: catalog(syntheticToolNames("agent", 42)),
+        agents: catalog(syntheticToolNames("agent", 50)),
         custom,
       }, controller.signal, true, undefined, undefined, undefined, toolLimit);
       sessions.push(session);
@@ -1143,7 +1144,7 @@ describe("Chat MCP tool limit, fairly shared", () => {
       expect(session.budget).toEqual({ limit: null, listed: names.length, servers: [
         { name: "reason", tools: 12, direct: true }, { name: "executor-2", tools: 6, direct: true }, { name: "basicmemory", tools: 10, direct: true },
       ] });
-      expect(names).toHaveLength(28 + 32 + 42 + 12 + 6 + 10);
+      expect(names).toHaveLength(20 + 32 + 50 + 12 + 6 + 10);
       expect(names.some((name) => name.startsWith("mcp_"))).toBe(false);
       expect(chatToolNotices(session)).toEqual([expect.stringContaining('"reason-2", "reason-3" and "reason-4"')]);
     } finally { await closeRemotes(); }

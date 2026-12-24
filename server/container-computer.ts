@@ -22,7 +22,7 @@ export type CommandRunner = (
   timeout?: number,
 ) => Promise<{ stdout: string }>;
 
-export const CUA_DRIVER_VERSION = "0.81.1";
+export const CUA_DRIVER_VERSION = "0.86.0";
 export const BASE_IMAGE_REPOSITORY = "docker.io/trycua/xfce-cua";
 // Official multi-architecture Cua XFCE 0.1.0 manifest (amd64 + arm64).
 export const BASE_IMAGE_DIGEST = "sha256:274eb636f5cf3fc58f705916ee72b7a701270b3877369d08533a385c5325be9b";
@@ -30,7 +30,7 @@ export const BASE_IMAGE = `${BASE_IMAGE_REPOSITORY}@${BASE_IMAGE_DIGEST}`;
 // localhost/ is explicit: Podman prepends it to unqualified build tags and may then resolve the name on Docker Hub.
 // Image and container labels, not this mutable tag, decide compatibility.
 export const IMAGE_REPOSITORY = "localhost/openmausbot/cua-local-vm";
-export const IMAGE_LAYER_VERSION = "10";
+export const IMAGE_LAYER_VERSION = "11";
 export const IMAGE_LAYER_LABEL = "com.openmausbot.image-layer";
 export const IMAGE = `${IMAGE_REPOSITORY}:driver-${CUA_DRIVER_VERSION}-v${IMAGE_LAYER_VERSION}`;
 export const CONTAINER = "openmausbot-computer";
@@ -104,12 +104,12 @@ export function localVmWorkspaceExists(target: LocalVmTarget): boolean {
 
 const LINUX_WHEELS = {
   x86_64: {
-    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.81.1/cua_driver-0.81.1-py3-none-manylinux_2_31_x86_64.whl",
-    sha256: "d40a857cf076502a04745cf84b53061c9ad6a4616d2409336934cbb4c77e7661",
+    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/cua_driver-0.86.0-py3-none-manylinux_2_31_x86_64.whl",
+    sha256: "7486a633a8e2be483281a557bb2ce6d68b07352b2c0783ed327a9b59f3cd03f0",
   },
   aarch64: {
-    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.81.1/cua_driver-0.81.1-py3-none-manylinux_2_31_aarch64.whl",
-    sha256: "e001f1c70d77302681643d6ec8c31cadaa7061006c22e05975d1558438a41b8b",
+    url: "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/cua_driver-0.86.0-py3-none-manylinux_2_31_aarch64.whl",
+    sha256: "98bcbb15c6258a2de5932bbaed384132049355314dded910b120b74c3dc82e7b",
   },
 } as const;
 

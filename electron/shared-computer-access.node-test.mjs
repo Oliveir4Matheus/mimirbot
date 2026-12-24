@@ -405,7 +405,7 @@ const result=m.method==='initialize'?{protocolVersion:'2024-11-05',capabilities:
 process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n'); });`);
   const signal = new AbortController().signal;
   const typing = { action: "computer_call", tool_name: "type_text", arguments: { pid: 90, window_id: 9, delivery_mode: "foreground", text: "Notiz, 28.10" } };
-  const state = async cua => JSON.parse((await cua.call({ action: "computer_call", tool_name: "get_screen_size" }, signal)).content[0].text);
+  const state = async cua => JSON.parse((await cua.call({ action: "computer_call", tool_name: "get_desktop_state" }, signal)).content[0].text);
   for (const platform of ["win32", "darwin"]) {
     const cua = createSharedCua({ mcpCommand: process.execPath, mcpArgs: [script] }, { platform });
     t.after(() => cua.close());
@@ -414,11 +414,11 @@ process.stdout.write(JSON.stringify({jsonrpc:'2.0',id:m.id,result})+'\\n'); });`
     if (platform === "win32") {
       assert.equal(after.document, "Notiz, 28.10");
       assert.equal(typed.content[0].text, "✅ Typed 12 char(s) on pid 90 via SendInput (delivery_mode:foreground), one character at a time.");
-      assert.deepEqual(after.calls, [..."Notiz, 28.10"].flatMap(() => ["bring_to_front", "type_text"]).concat("list_windows", "bring_to_front", "get_screen_size"));
+      assert.deepEqual(after.calls, [..."Notiz, 28.10"].flatMap(() => ["bring_to_front", "type_text"]).concat("list_windows", "bring_to_front", "get_desktop_state"));
       assert.equal(after.front, 7);
     } else {
       assert.equal(after.document, "N00000000000");
-      assert.deepEqual(after.calls, ["type_text", "get_screen_size"]);
+      assert.deepEqual(after.calls, ["type_text", "get_desktop_state"]);
     }
     cua.close();
   }

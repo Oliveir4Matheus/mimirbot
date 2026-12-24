@@ -202,7 +202,7 @@ test("the lent screen's arguments are allow-listed: no tool argument ever names 
     { tool_name: "launch_app", arguments: { name: "Finder", urls: ["file:///etc/passwd"] } },
     { tool_name: "launch_app", arguments: { name: "Terminal", urls: ["x-man-page://ssh"] } },
     { tool_name: "set_agent_cursor_style", arguments: { image_path: targets.keys } },
-    { tool_name: "set_agent_cursor_motion", arguments: { cursor_icon: path.join(home, ".ssh", "id_ed25519") } },
+    { tool_name: "set_agent_cursor", arguments: { motion: { cursor_icon: path.join(home, ".ssh", "id_ed25519") } } },
     { tool_name: "browser_navigate", arguments: { target_id: "t", tab_id: "1", url: "file:///etc/passwd" } },
     { tool_name: "check_permissions", arguments: {} },
     { tool_name: "screenshot", arguments: {} },
@@ -216,8 +216,8 @@ test("the lent screen's arguments are allow-listed: no tool argument ever names 
     { tool_name: "get_window_state", arguments: { pid: 1, window_id: 2, include_screenshot: true } },
     { tool_name: "click", arguments: { x: 1, y: 2, window_id: 3, modifier: ["cmd"] } },
     { tool_name: "launch_app", arguments: { bundle_id: "com.apple.Safari", urls: ["https://example.com/page"] } },
-    { tool_name: "set_agent_cursor_motion", arguments: { glide_duration_ms: 400 } },
-    { tool_name: "browser_navigate", arguments: { target_id: "t", tab_id: "1", url: "https://example.com" } },
+    { tool_name: "set_agent_cursor", arguments: { motion: { glide_duration_ms: 400 } } },
+    { tool_name: "get_browser_state", arguments: { pid: 1, window_id: 2 } },
   ];
   const { results, sharing } = await lend(t, dir, {
     home, folders: [], computer: true, cuaConnection: async () => driver.connection,
@@ -251,7 +251,7 @@ test("the lent screen's arguments are allow-listed: no tool argument ever names 
 
 test("every lent screen argument is one the driver itself defines, with the same type (derived from cua-driver's schemas)", () => {
   const driver = JSON.parse(readFileSync(new URL("./fixtures/cua-driver-lent-tool-schemas.json", import.meta.url), "utf8")).tools;
-  const kind = { string: "string", integer: "integer", number: "number", boolean: "boolean", enum: "string", strings: "array", url: "string", urls: "array" };
+  const kind = { string: "string", integer: "integer", number: "number", boolean: "boolean", enum: "string", strings: "array", url: "string", urls: "array", record: "object" };
   for (const [tool, args] of Object.entries(LENT_SCREEN_ARGUMENTS)) {
     assert.ok(driver[tool], `${tool} is a driver tool`);
     for (const [key, spec] of Object.entries(args)) {
@@ -264,21 +264,16 @@ test("every lent screen argument is one the driver itself defines, with the same
   // refused until someone reviews them, so a driver upgrade lends nothing new by itself.
   const pathsAndCommands = ["get_desktop_state.screenshot_out_file",  "get_window_state.screenshot_out_file",  "launch_app.additional_arguments",
     "launch_app.launch_path"];
-  const notYetLent = ["bring_to_front.session",  "browser_click.delivery_mode",  "browser_pointer.delivery_mode",  "browser_type.replace",
-    "click.capture_id",  "click.coordinate_frame",  "click.cursor_id",  "click.target",  "click.ui_tree_revision",  "double_click.coordinate_frame",
-    "double_click.cursor_id",  "double_click.from_zoom",  "double_click.ui_tree_revision",  "drag.coordinate_frame",  "drag.cursor_id",
-    "drag.target",  "drag.ui_tree_revision",  "get_accessibility_tree.session",  "get_browser_state.include_snapshot",
-    "get_browser_state.max_image_dimension",  "get_browser_state.screenshot_clip",  "get_browser_state.screenshot_format",
-    "get_browser_state.screenshot_quality",  "get_desktop_state.max_image_dimension",  "get_window_state.display_only",
-    "get_window_state.full_output",  "get_window_state.include_accessibility_tree",  "get_window_state.max_dimension",
-    "get_window_state.max_image_dimension",  "get_window_state.since",  "get_window_state.timeout_ms",  "get_window_state.tree_format",
-    "get_window_state.verbose",  "hotkey.element_token",  "hotkey.target",  "hotkey.ui_tree_revision",  "launch_app.session",  "list_apps.session",
-    "list_windows.app",  "list_windows.session",  "move_cursor.dwell_ms",  "move_cursor.target",  "press_key.coordinate_frame",  "press_key.target",
-    "press_key.ui_tree_revision",  "right_click.coordinate_frame",  "right_click.cursor_id",  "right_click.from_zoom",
-    "right_click.ui_tree_revision",  "scroll.coordinate_frame",  "scroll.cursor_id",  "scroll.target",  "scroll.ui_tree_revision",
-    "set_agent_cursor_motion.effects",  "set_agent_cursor_motion.style",  "set_agent_cursor_motion.timing",  "set_value.delivery_mode",
-    "set_value.ui_tree_revision",  "start_session.cursor_badge",  "start_session.cursor_motion",  "start_session.cursor_theme",
-    "type_text.coordinate_frame",  "type_text.literal",  "type_text.target",  "type_text.ui_tree_revision",  "zoom.session"];
+  const notYetLent = ["bring_to_front.session", "click.capture_id", "click.coordinate_frame", "click.coordinate_space",
+    "click.cursor_id", "click.dwell_ms", "click.target", "click.ui_tree_revision", "drag.coordinate_frame", "drag.coordinate_space",
+    "drag.cursor_id", "drag.target", "drag.ui_tree_revision", "get_browser_state.refresh_target_id", "get_desktop_state.max_image_dimension",
+    "get_desktop_state.metadata_only", "get_window_state.display_only", "get_window_state.full_output", "get_window_state.include_accessibility_tree",
+    "get_window_state.max_image_dimension", "get_window_state.since", "get_window_state.timeout_ms", "get_window_state.tree_format",
+    "get_window_state.verbose", "launch_app.session", "list_apps.session", "list_windows.app", "list_windows.session",
+    "press_key.coordinate_frame", "press_key.coordinate_space", "press_key.target", "press_key.ui_tree_revision", "scroll.coordinate_frame",
+    "scroll.coordinate_space", "scroll.cursor_id", "scroll.target", "scroll.ui_tree_revision", "set_agent_cursor.badge", "set_agent_cursor.theme",
+    "set_value.delivery_mode", "set_value.ui_tree_revision", "start_session.cursor_badge", "start_session.cursor_motion", "start_session.cursor_theme",
+    "type_text.coordinate_frame", "type_text.coordinate_space", "type_text.literal", "type_text.target", "type_text.ui_tree_revision"];
   assert.deepEqual(dropped.sort(), [...pathsAndCommands, ...notYetLent].sort());
   assert.equal(lentScreenArguments("get_desktop_state", undefined).arguments !== undefined, true);
   assert.match(lentScreenArguments("get_desktop_state", { screenshot_out_file: "/tmp/x" }).error, /not allowed/);

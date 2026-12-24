@@ -27,17 +27,17 @@ if (
   );
 }
 
-const SOURCE_COMMIT = "feb50f0db82006a4253d083696acafbe4ed3af5b";
+const SOURCE_COMMIT = "c0d4b49c851fc27859d9ecf39e6e3782900fb264";
 const SOURCE_ROOT = `https://github.com/trycua/cua/tree/${SOURCE_COMMIT}/libs/cua-driver/rust`;
-const RELEASE_VERSION = "0.81.1";
+const RELEASE_VERSION = "0.86.0";
 const ARCHIVE_SHA256 =
-  "8df5b60b3f552e0f9800d606a029deb08e33cd2ac6d5e05b39f6cc791fd38707";
+  "07b49e93c1b05f9f4d60f50ed25e01f0a8ef93ecffb65f255970075c3277afff";
 const DRIVER_SHA256 =
-  "583e9f3eb54a9b8bb583fbfab919dd27fb008dff38aa2e6529479fef2c6fc6ce";
+  "6b15c2266cb90866ac1ffca7080820efdc07813451ca956294d7b7da41efa21e";
 const CURSOR_THEME_SHA256 =
-  "a4d5425d10372cda5dce60faf283a03392fccb831bf2546e7b9a358d5fe1148d";
+  "52cd2d306071859c71be1ed6db1beb6d23e750efe268854d620696f8cdbc485d";
 const CARGO_LOCK_SHA256 =
-  "c41e5b789a9c525b4fc1ccb1e1a5ac9bbf259e96952e423a04445a3ee9e3f0f0";
+  "4823e90b8627c133a7498ea2f13e467d571db381a817ec94c7ee6b5dca6168ce";
 const INTER_LICENSE_SHA256 =
   "ecfea75d8a36217d19528567070745a516072ffe907c9fffecbab92eb3b6fc59";
 const INTER_FONT_SHA256 =
@@ -47,13 +47,13 @@ const INTER_COMMIT = "66647c0bbbe41a850d79d9c76fb13add3378940f";
 const REGISTRY_SOURCE_PREFIX =
   "registry+https://github.com/rust-lang/crates.io-index";
 
-const EXPECTED_DRIVER_REGISTRY_COUNT = 383;
-const EXPECTED_CURSOR_THEME_REGISTRY_COUNT = 239;
-const EXPECTED_REGISTRY_UNION_COUNT = 388;
+const EXPECTED_DRIVER_REGISTRY_COUNT = 357;
+const EXPECTED_CURSOR_THEME_REGISTRY_COUNT = 215;
+const EXPECTED_REGISTRY_UNION_COUNT = 362;
 // cua-agent-setup, cua-home and cua-telemetry live in the separate libs/cua
 // workspace and carry that workspace's version; every other Cua package is
 // versioned with the driver.
-const CUA_WORKSPACE_VERSION = "0.32.0";
+const CUA_WORKSPACE_VERSION = "0.35.0";
 const CUA_WORKSPACE_PACKAGES = Object.freeze(["cua-agent-setup", "cua-home", "cua-telemetry"]);
 const EXPECTED_DRIVER_LOCAL = Object.freeze([
   `cua-agent-setup@${CUA_WORKSPACE_VERSION}`,
@@ -69,7 +69,7 @@ const EXPECTED_CURSOR_THEME_LOCAL = Object.freeze([
 const EXPECTED_CURSOR_THEME_ONLY = Object.freeze([
   "bumpalo@3.20.2",
   "typed-path@0.12.3",
-  "zip@8.6.0",
+  "zip@9.0.5",
   "zlib-rs@0.6.6",
   "zopfli@0.8.3",
 ]);

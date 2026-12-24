@@ -209,7 +209,7 @@ function verifyCompliance(licenses, label) {
     fail(`${label} MPL component set changed`);
   }
   const rootDependency = sbom.dependencies?.find(
-    (dependency) => dependency.ref === "pkg:generic/cua-driver-linux-x64@0.81.1",
+    (dependency) => dependency.ref === "pkg:generic/cua-driver-linux-x64@0.86.0",
   );
   const rootReferences = rootDependency?.dependsOn;
   const uniqueRootReferences = new Set(rootReferences ?? []);
@@ -281,7 +281,7 @@ function verifyCuaResources(resources, label, {
     env: commandEnvironment,
     timeout: 5_000,
   }).trim();
-  if (version !== "cua-driver 0.81.1") fail(`${label} CUA version is ${JSON.stringify(version)}`);
+  if (version !== "cua-driver 0.86.0") fail(`${label} CUA version is ${JSON.stringify(version)}`);
   const manifest = JSON.parse(
     execFileSync(driver, ["manifest"], {
       encoding: "utf8",
@@ -299,7 +299,7 @@ function verifyCuaResources(resources, label, {
   }
   if (
     manifest.schema_version !== "1" ||
-    manifest.binary_version !== "0.81.1" ||
+    manifest.binary_version !== "0.86.0" ||
     invocationPath !== realpathSync(driver) ||
     JSON.stringify(manifest.mcp_invocation?.args) !== JSON.stringify(["mcp", "--legacy-mcp"])
   ) {
@@ -314,18 +314,18 @@ function verifyCuaResources(resources, label, {
   const release = JSON.parse(readFileSync(path.join(cuaRoot, "release.json"), "utf8"));
   const expectedRelease = {
     schemaVersion: 1,
-    version: "0.81.1",
+    version: "0.86.0",
     platform: "linux",
     arch: "x64",
     archive: {
-      name: "cua-driver-rs-0.81.1-linux-x86_64-binary.tar.gz",
+      name: "cua-driver-rs-0.86.0-linux-x86_64-binary.tar.gz",
       url:
-        "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.81.1/" +
-        "cua-driver-rs-0.81.1-linux-x86_64-binary.tar.gz",
+        "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/" +
+        "cua-driver-rs-0.86.0-linux-x86_64-binary.tar.gz",
       size: 32_202_968,
       sha256: "8df5b60b3f552e0f9800d606a029deb08e33cd2ac6d5e05b39f6cc791fd38707",
     },
-    sourceCommit: "feb50f0db82006a4253d083696acafbe4ed3af5b",
+    sourceCommit: "c0d4b49c851fc27859d9ecf39e6e3782900fb264",
     files: {
       "cua-driver": { sha256: expectedHashes.get(driver), mode: "0755" },
       "cua-cursor-theme": { sha256: expectedHashes.get(cursorTheme), mode: "0755" },

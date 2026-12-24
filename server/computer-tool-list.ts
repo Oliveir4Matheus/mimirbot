@@ -1,5 +1,5 @@
-// Cua Driver 0.81.1 lists 63 tools on macOS and Windows and 66 on Linux: its screen tools, its own browser over CDP, its
-// upkeep, and batch runners. Older drivers (the Local VM's, a system driver) may still list tools 0.63 removed.
+// Cua Driver 0.86.0 lists 40 tools on Windows and 41 on macOS and Linux: consolidated screen tools, browser control over CDP,
+// upkeep, and batch runners. Older drivers (the Local VM's, a system driver) may still list tools 0.86 removed.
 
 /** The driver's config, recordings, updates, extensions, guide and diagnostics, the look of its agent cursor, and the
  * session read-backs it keeps for older callers. */
@@ -8,7 +8,7 @@ const DRIVER_UPKEEP: ReadonlySet<string> = new Set([
   "get_recording_state", "start_recording", "stop_recording", "replay_trajectory",
   "check_for_update", "install_ffmpeg", "install_extension", "check_permissions", "health_report", "debug_window_info",
   "get_guide", "parse_visual_regions",
-  "get_agent_cursor_state", "set_agent_cursor_enabled", "set_agent_cursor_motion", "set_agent_cursor_style", "set_agent_cursor_theme",
+  "get_agent_cursor_state", "set_agent_cursor", "set_agent_cursor_enabled", "set_agent_cursor_motion", "set_agent_cursor_style", "set_agent_cursor_theme",
   "set_agent_cursor_badge",
   "get_session", "list_sessions", "get_session_state", "escalate_session",
 ]);

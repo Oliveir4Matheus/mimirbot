@@ -1,7 +1,8 @@
 // URLs, sizes and hashes come from Google's official ACP registry entry for the native Antigravity CLI.
-// Registry: agentclientprotocol/registry@e4ac9cc3 antigravity-acp/agent.json (1.5.32)
+// Registry: agentclientprotocol/registry@606de07c antigravity-acp/agent.json (1.6.2)
+// The registry's macOS x64 URL ends in `/cli` and returns 404; the canonical archive name below has the registry's exact SHA-256.
 // 1.5.0+ serves ACP itself through `antigravity acp`; the older pinned ACP server is retired.
-export const ANTIGRAVITY_RELEASE_VERSION = "1.5.32";
+export const ANTIGRAVITY_RELEASE_VERSION = "1.6.2";
 
 export interface AntigravityReleaseAsset {
   version: string;
@@ -17,9 +18,9 @@ const RELEASES = new Map<string, AntigravityReleaseAsset>([
     "darwin-arm64",
     {
       version: ANTIGRAVITY_RELEASE_VERSION,
-      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/darwin-arm/cli_mac_arm64.tar.gz",
-      sha256: "635d63a0ef40890a9f5ed2079278925e3de568ae543e777309ead23b33699c82",
-      archiveBytes: 102_872_311,
+      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/darwin-arm/cli_mac_arm64.tar.gz",
+      sha256: "4efcdc73c64d8b4021f0eab2b448da902fad8d7398c632fc32de66964e82e59a",
+      archiveBytes: 112_908_520,
       format: "tar.gz",
       executable: { name: "antigravity" },
     },
@@ -28,9 +29,9 @@ const RELEASES = new Map<string, AntigravityReleaseAsset>([
     "darwin-x64",
     {
       version: ANTIGRAVITY_RELEASE_VERSION,
-      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/darwin-x64/cli_mac_x64.tar.gz",
-      sha256: "788ffe1d0044d2b927a3764d51abbc60d2a03cb45882489d4f149dfd473db992",
-      archiveBytes: 110_043_302,
+      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/darwin-x64/cli_mac_x64.tar.gz",
+      sha256: "a721cb3281d1e503a5e176f2ad6747f163e4a9c89b2293fcc5b2105f1967c2e3",
+      archiveBytes: 121_280_334,
       format: "tar.gz",
       executable: { name: "antigravity" },
     },
@@ -39,9 +40,9 @@ const RELEASES = new Map<string, AntigravityReleaseAsset>([
     "linux-x64",
     {
       version: ANTIGRAVITY_RELEASE_VERSION,
-      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/linux-x64/cli_linux_x64.tar.gz",
-      sha256: "e27ebe5049e0dd31d5d7340ac02375e15cacc892e879050343ad2446ffb35a5b",
-      archiveBytes: 126_349_382,
+      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/linux-x64/cli_linux_x64.tar.gz",
+      sha256: "5d27b2b25f8a142815bf412d9a0bbde5e0cba4839f04616e6032f142b190736a",
+      archiveBytes: 132_330_982,
       format: "tar.gz",
       executable: { name: "antigravity" },
     },
@@ -50,9 +51,9 @@ const RELEASES = new Map<string, AntigravityReleaseAsset>([
     "linux-arm64",
     {
       version: ANTIGRAVITY_RELEASE_VERSION,
-      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/linux-arm/cli_linux_arm64.tar.gz",
-      sha256: "81645d3773b58e47a172b714110cc86ac98ff3533d60bd6169b736234817fa32",
-      archiveBytes: 115_834_273,
+      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/linux-arm/cli_linux_arm64.tar.gz",
+      sha256: "857296f25ea145a2f435690a67bb9b5ffabcf1d6d9841be3d03a3a0cd0b25a69",
+      archiveBytes: 121_331_161,
       format: "tar.gz",
       executable: { name: "antigravity" },
     },
@@ -61,9 +62,9 @@ const RELEASES = new Map<string, AntigravityReleaseAsset>([
     "win32-x64",
     {
       version: ANTIGRAVITY_RELEASE_VERSION,
-      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/windows-x64/cli_windows_x64.exe",
-      sha256: "bf14c83056131bbb96e0c33ce2596483664cfe94cd3702744f1644f41280902a",
-      archiveBytes: 310_732_544,
+      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/windows-x64/cli_windows_x64.exe",
+      sha256: "3f01a04dff7563f0d88090016de55a3efcbc30fce91b129b0e74565474eb1054",
+      archiveBytes: 332_987_400,
       format: "executable",
       executable: { name: "antigravity.exe" },
     },
@@ -72,9 +73,9 @@ const RELEASES = new Map<string, AntigravityReleaseAsset>([
     "win32-arm64",
     {
       version: ANTIGRAVITY_RELEASE_VERSION,
-      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.5.32-6473668667244544/windows-arm/cli_windows_arm64.exe",
-      sha256: "04dcd41f2356e2ce9f63b1735ea1f2c325dace717b5c1bbaa5666030db88baa0",
-      archiveBytes: 291_925_352,
+      url: "https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.2-5702762789470208/windows-arm/cli_windows_arm64.exe",
+      sha256: "ca742caff430143c711c7d8742351ec5a40683a6160f6b9649d47fb36ccc8e3e",
+      archiveBytes: 309_258_528,
       format: "executable",
       executable: { name: "antigravity.exe" },
     },
