@@ -122,8 +122,8 @@ function verifyCompliance(licenses, label) {
   const html = readFileSync(path.join(licenses, "THIRD_PARTY_LICENSES.html"), "utf8");
   const sbom = JSON.parse(readFileSync(path.join(licenses, "SBOM.cdx.json"), "utf8"));
   const components = sbom.components ?? [];
-  if (components.length !== 400) {
-    fail(`${label} SBOM must contain 388 registry packages, 11 Cua packages, and Inter`);
+  if (components.length !== 374) {
+    fail(`${label} SBOM must contain 362 registry packages, 11 Cua packages, and Inter`);
   }
   const componentRefs = new Set();
   for (const component of components) {
@@ -137,7 +137,7 @@ function verifyCompliance(licenses, label) {
   const registry = components.filter((component) => component.group === "crates.io");
   const trycua = components.filter((component) => component.group === "trycua");
   const fonts = components.filter((component) => component.group === "rsms");
-  if (registry.length !== 388 || trycua.length !== 11 || fonts.length !== 1) {
+  if (registry.length !== 362 || trycua.length !== 11 || fonts.length !== 1) {
     fail(`${label} SBOM component groups do not match the reviewed runtime graph`);
   }
   const trycuaNames = trycua.map((component) => component.name).sort();
@@ -182,8 +182,8 @@ function verifyCompliance(licenses, label) {
   const attributed = new Set(
     [...html.matchAll(/<tr data-package-id="([^"]+)">/g)].map((match) => match[1]),
   );
-  if (attributed.size !== 388) {
-    fail(`${label} license report does not cover the reviewed 388 registry packages`);
+  if (attributed.size !== 362) {
+    fail(`${label} license report does not cover the reviewed 362 registry packages`);
   }
   for (const packageId of attributed) {
     if (!registryIds.has(packageId)) {
@@ -226,7 +226,7 @@ function verifyCompliance(licenses, label) {
     "SIL Open Font License 1.1",
     "bumpalo@3.20.2",
     "typed-path@0.12.3",
-    "zip@8.6.0",
+    "zip@9.0.5",
     "zlib-rs@0.6.6",
     "zopfli@0.8.3",
   ]) {
@@ -262,8 +262,8 @@ function verifyCuaResources(resources, label, {
   requireContained(cuaRoot, driver);
   requireContained(cuaRoot, cursorTheme);
   const expectedHashes = new Map([
-    [driver, "583e9f3eb54a9b8bb583fbfab919dd27fb008dff38aa2e6529479fef2c6fc6ce"],
-    [cursorTheme, "a4d5425d10372cda5dce60faf283a03392fccb831bf2546e7b9a358d5fe1148d"],
+    [driver, "6b15c2266cb90866ac1ffca7080820efdc07813451ca956294d7b7da41efa21e"],
+    [cursorTheme, "52cd2d306071859c71be1ed6db1beb6d23e750efe268854d620696f8cdbc485d"],
   ]);
   for (const [file, expected] of expectedHashes) {
     const actual = sha256(file);
@@ -322,8 +322,8 @@ function verifyCuaResources(resources, label, {
       url:
         "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.86.0/" +
         "cua-driver-rs-0.86.0-linux-x86_64-binary.tar.gz",
-      size: 32_202_968,
-      sha256: "8df5b60b3f552e0f9800d606a029deb08e33cd2ac6d5e05b39f6cc791fd38707",
+      size: 31_392_766,
+      sha256: "07b49e93c1b05f9f4d60f50ed25e01f0a8ef93ecffb65f255970075c3277afff",
     },
     sourceCommit: "c0d4b49c851fc27859d9ecf39e6e3782900fb264",
     files: {
