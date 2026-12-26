@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Archive, ArchiveRestore, ArrowUpRight, Bot as BotIcon, Brain, ChevronDown, ChevronRight, Clock,
   Crown, Folder, FolderKanban, FolderOpen, House, Layers, MessagesSquare,
@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "@/components/GlassScrollFrame";
 import { GroupView } from "@/components/GroupView";
 import { useDesktopCapabilities } from "@/components/DesktopCapabilities";
+import { SidebarEdgeToggle } from "@/components/SidebarSimpleTop";
 import { useCloudOwner } from "@/components/CloudOwner";
 import { MimirWorkspaceButton } from "@/mimir/MimirTopBar";
 import { cn } from "@/lib/cn";
@@ -775,6 +776,8 @@ function WorkspaceSidebar({
   const { capabilities } = useDesktopCapabilities();
   const browser = capabilities.host.label === "Browser";
   const cloudOwner = useCloudOwner(state.config?.cloudHome === true);
+  const [collapsed, setCollapsed] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
   const [branchOverrides, setBranchOverrides] = useState<Record<string, boolean>>({});
   const setBranchOpen = (key: string, open: boolean) => setBranchOverrides((previous) => ({ ...previous, [key]: open }));
   const needle = query.trim().toLowerCase();
@@ -802,8 +805,16 @@ function WorkspaceSidebar({
     .sort((a, b) => b.updatedAt - a.updatedAt);
 
   const tabs: Array<[ViewTab, string]> = [[ "bots", t("sidebar.section.bots") ], ["projects", t("projects.title")], ["conversations", t("conversations.title")]];
+  if (collapsed) {
+    return (
+      <aside ref={sidebarRef} data-projects-sidebar="" className="relative h-full w-0 shrink-0">
+        <SidebarEdgeToggle collapsed onToggle={() => setCollapsed(false)} anchorRef={sidebarRef} />
+      </aside>
+    );
+  }
   return (
-    <aside data-sidebar-root="" data-projects-sidebar="" className="flex h-full w-[292px] shrink-0 flex-col border-r border-hairline/40 bg-panel">
+    <aside ref={sidebarRef} data-sidebar-root="" data-projects-sidebar="" className="flex h-full w-[292px] shrink-0 flex-col border-r border-hairline/40 bg-panel">
+      <SidebarEdgeToggle collapsed={false} onToggle={() => setCollapsed(true)} anchorRef={sidebarRef} />
       <GlassScrollFrame className="flex-1">
         <GlassBar edge="top">
           <div className="flex h-[46px] items-center gap-2 border-b border-hairline/40 pl-4 pr-2">
