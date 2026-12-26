@@ -36,6 +36,7 @@ const EXCLUDED = new Set([
   "decider-log",
   "cloud-owner.json",
   "sync",
+  "projects-migration-backup",
   // "Also use my Claude Code skills": a link to the person's own ~/.claude/skills, made again on each turn.
   "claude-user-skills",
   // The bot box's live sockets and seccomp filter (bot-box/box.ts), made again each time the server starts.
@@ -711,6 +712,14 @@ function prepareRestore(dataDir: string, id: string, manifest: Manifest): string
   changeJson("groups.json", (value) => {
     paths.definitions(value);
     if (Array.isArray(value)) for (const group of value) if (record(group) && typeof group.bulletin === "string") group.bulletin = paths.text(group.bulletin);
+  });
+  changeJson("projects.json", (value) => {
+    if (!Array.isArray(value)) throw new Error("Invalid project definitions in workspace backup.");
+    for (const project of value) if (record(project)) {
+      paths.fields(project);
+      // External project folders are not copied into a backup; another machine keeps the path visible until it is remapped.
+      if (typeof project.cwd === "string" && !existsSync(project.cwd)) paths.noteLeftBehind(project.cwd);
+    }
   });
   for (const name of ["config.json", "routines.json", "calendar-calls.json"]) changeJson(name, (value) => paths.definitions(value));
   for (const entry of installed) {

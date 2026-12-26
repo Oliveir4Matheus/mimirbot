@@ -14,8 +14,9 @@ export function readTeamRolesWith(resolver: TeamRoleOf): void {
  * teammate's thread, and its approval level passing down to the work it hands out. The Chief holds them, and so does the
  * person's MimirBot (on a Team Cloud only when its member is an Owner or Admin). Being the Chief (the brief, incidents,
  * escalations, who answers a room) stays with `chiefOfStaff`. */
-export function chiefLevel(bot: ({ chiefOfStaff?: boolean } & DefaultBotFields) | null | undefined): boolean {
+export function chiefLevel(bot: ({ chiefOfStaff?: boolean; projectChief?: boolean } & DefaultBotFields) | null | undefined): boolean {
   if (!bot) return false;
+  if (bot.projectChief === true) return true;
   if (bot.chiefOfStaff === true) return true;
   if (!bot.defaultBot) return false;
   const person = bot.defaultBot.person?.trim().toLowerCase();
@@ -24,7 +25,7 @@ export function chiefLevel(bot: ({ chiefOfStaff?: boolean } & DefaultBotFields) 
   return role === "owner" || role === "admin";
 }
 
-type RoleBot = ({ chiefOfStaff?: boolean } & DefaultBotFields) | null | undefined;
+type RoleBot = ({ chiefOfStaff?: boolean; projectChief?: boolean } & DefaultBotFields) | null | undefined;
 
 /** The person's MimirBot holding a Chief's powers: the only bot shown its notification tools. */
 export function holdsMausBotTools<T extends NonNullable<RoleBot>>(bot: T | null | undefined): bot is T {

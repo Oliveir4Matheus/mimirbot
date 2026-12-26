@@ -19,7 +19,8 @@ export interface WorkflowHostDeps {
   log?: (line: string) => void;
   /** Creates a thread with cwd = step-N and returns its id, or null when the bot is gone. */
   createTask(botId: string, title: string, cwd: string): string | null;
-  bot(id: string): { id: string; name: string; section?: string } | undefined;
+  bot(id: string): { id: string; name: string; section?: string; projectId?: string; archivedAt?: number; projectArchived?: boolean } | undefined;
+  project?(id: string): { id: string; builtin?: true; archivedAt?: number } | undefined;
   startTurn(botId: string, text: string, options: WorkflowTurnOptions): Promise<unknown>;
   broadcast(frame: Record<string, unknown>): void;
   interrupt?(botId: string, threadId: string): void;
@@ -81,6 +82,7 @@ export function createWorkflowHost(deps: WorkflowHostDeps) {
     store,
     engine,
     bot: deps.bot,
+    ...(deps.project ? { project: deps.project } : {}),
     skillOptions: deps.skillOptions,
     draftDefinitions: () => proposals.list("draft").map((proposal) => proposal.definition),
     ...(deps.home === undefined ? {} : { home: deps.home }),
@@ -89,7 +91,7 @@ export function createWorkflowHost(deps: WorkflowHostDeps) {
     ...(deps.log === undefined ? {} : { log: deps.log }),
     ...(deps.triggers === undefined ? {} : { triggers: deps.triggers }),
   });
-  const internal = createWorkflowInternalRoutes({ store, engine, bot: deps.bot });
+  const internal = createWorkflowInternalRoutes({ store, engine, bot: deps.bot, ...(deps.project ? { project: deps.project } : {}) });
   const proposalDeps = { proposals, workflows: store, ...(deps.proposalCard ? { card: deps.proposalCard } : {}) };
   const proposalRoutes = createWorkflowProposalRoutes(proposalDeps);
   const proposalInternal = createWorkflowProposalInternalRoutes(proposalDeps);

@@ -27,7 +27,7 @@ export function isActiveRun(status: WorkflowRun["status"]): boolean {
 const clone = (run: WorkflowRun): WorkflowRun => structuredClone(run);
 
 export function createRun(input: {
-  definition: Pick<WorkflowDefinition, "id" | "version" | "name" | "department" | "steps">;
+  definition: Pick<WorkflowDefinition, "id" | "version" | "name" | "department" | "projectId" | "steps">;
   runId: string;
   now: number;
   requestedBy?: WorkflowRun["requestedBy"];
@@ -41,6 +41,7 @@ export function createRun(input: {
     workflowId: definition.id,
     workflowVersion: definition.version,
     department: definition.department,
+    ...(definition.projectId ? { projectId: definition.projectId } : {}),
     status: "queued",
     currentStep: 0,
     steps: definition.steps.map((step) => step.kind === "loop"

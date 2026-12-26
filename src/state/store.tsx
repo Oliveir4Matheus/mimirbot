@@ -12,6 +12,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { BotMovedTo, BotVisibility, CardAnswerer, CloudBackend, ConnectorToolGrant, EffortLevel, InstalledPackageMetadata, LiveCallState, ServerFrame, GroupThreadUsage, SteerQueueReason, WireGroup, WireTask, OptionCardData as WireOptionCard } from "../../shared/wire";
+import type { BotFolder, Project } from "../../shared/projects";
 import { movesThreadToTop } from "../../shared/wire"; import type { DefaultBotFields } from "../../shared/default-bot";
 import { reorderStable } from "../../shared/bot-order";
 import { withOneChief } from "../../shared/bot-owner";
@@ -203,6 +204,7 @@ export interface Group extends Pick<WireGroup, "memberContext" | "queue"> {
   pinnedCwd?: string | null;
   pinnedMessageId?: string;
   section?: string;
+  projectId?: string;
   setupCompletedAt?: number | null;
   setupSkippedAt?: number | null;
   turnTimeoutMinutes?: number | null;
@@ -238,6 +240,7 @@ export interface Task extends Pick<WireTask, "private"> {
   waitingForTeammates?: boolean;
   threadId: string;
   routineRunId?: string;
+  folderId?: string;
   projectId?: string;
   title: string;
   createdAt: number;
@@ -297,7 +300,11 @@ export interface Bot extends DefaultBotFields {
   threadId: string;
   mainThreadId?: string;
   tasks?: Task[];
+  folders?: BotFolder[];
   projects?: BotProject[];
+  projectId?: string;
+  sourceBotId?: string;
+  archivedAt?: number;
   name: string;
   title: string;
   description: string; movedTo?: BotMovedTo;
@@ -399,6 +406,7 @@ export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "approvalMod
   acknowledgeLocalAuto?: boolean;
   updateBotDefault?: boolean;
   resetApprovalToAsk?: boolean;
+  folderId?: string | null;
   projectId?: string | null;
   archivedAt?: number | null;
   snoozedUntil?: number | null;
@@ -408,8 +416,9 @@ export type TaskUpdatePatch = Partial<Pick<Task, "modelSelection" | "approvalMod
 };
 
 function taskPatchFields(patch: TaskUpdatePatch): Partial<Task> {
-  const { acknowledgeLocalAuto: _localAck, updateBotDefault: _modelDefault, resetApprovalToAsk, projectId, archivedAt, snoozedUntil, surface, pinned, link, ...fields } = patch;
+  const { acknowledgeLocalAuto: _localAck, updateBotDefault: _modelDefault, resetApprovalToAsk, folderId, projectId, archivedAt, snoozedUntil, surface, pinned, link, ...fields } = patch;
   return { ...fields, ...(resetApprovalToAsk ? { approvalMode: "ask", autoApprove: false, alwaysAllow: [] } : {}),
+    ...(folderId === undefined ? {} : { folderId: folderId ?? undefined }),
     ...(projectId === undefined ? {} : { projectId: projectId ?? undefined }),
     ...(archivedAt === undefined ? {} : { archivedAt: archivedAt ?? undefined }),
     ...(snoozedUntil === undefined ? {} : { snoozedUntil: snoozedUntil ?? undefined }),
@@ -578,6 +587,7 @@ export interface ModelVariantSession {
 export interface AppState {
   bots: Bot[];
   groups: Group[];
+  projects: Project[];
   sections?: string[];
   instances: InstanceInfo[];
   modelVariantSessions: Record<string, ModelVariantSession>;
@@ -586,7 +596,7 @@ export interface AppState {
   liveCallVersion: number;
   liveCallLookupSeq: number;
   selectedId: string;
-  activeView: "chat" | "team-map" | "routines" | "files" | "usage" | "web-panel" | "workflow-console";
+  activeView: "chat" | "projects" | "conversations" | "team-map" | "routines" | "files" | "usage" | "web-panel" | "workflow-console";
   /** Folders a finished move left on this computer, for Files to offer sharing. */
   filesSuggest: string[] | null; webPanelId?: string;
   routines: Routine[];
@@ -658,6 +668,8 @@ export type Action =
   | {
       type: "hydrate";
       bots: Bot[];
+      instances?: Bot[];
+      projects?: Project[];
       groups: Group[];
       sections?: string[];
       computerControl: Record<string, ComputerControlState>;
@@ -679,6 +691,11 @@ export type Action =
   | { type: "showFiles"; suggest?: string[] }
   | { type: "showUsage" }
   | { type: "showChat" }
+  | { type: "showProjects" }
+  | { type: "showConversations" }
+  | { type: "selectProjectItem"; id: string; botId?: string; threadId?: string }
+  | { type: "projectPatched"; project: Project }
+  | { type: "projectDeleted"; projectId: string }
   | { type: "routinesHydrated"; routines: Routine[]; runs: RoutineRun[] }
   | { type: "routinesLoadFailed" }
   | { type: "routinePatched"; routine: Routine }
@@ -775,7 +792,7 @@ export type Action =
       onError?: (message: string) => void;
     }
   | { type: "newTask"; botId: string; projectId?: string; cwd?: string; onCreated?: () => void; onError?: (message: string) => void }
-  | { type: "switchTask"; botId: string; threadId: string; whole?: true }
+  | { type: "switchTask"; botId: string; threadId: string; whole?: true; preserveView?: true }
   | { type: "switchTaskFailed"; botId: string; threadId: string }
   | { type: "taskSwitched"; bot: Bot }
   | { type: "renameTask"; botId: string; threadId: string; title: string }
@@ -792,6 +809,7 @@ export type Action =
   | { type: "reorderProjects"; botId: string; projectIds: string[]; onSaved?: () => void; onError?: (message: string) => void }
   | { type: "botAdded"; bot: Bot; preserveSelection?: boolean }
   | { type: "deleteBot"; botId: string }
+  | { type: "removeBotsLocal"; botIds: string[] }
   | { type: "botDeletionPending"; botId: string; on: boolean }
   | { type: "duplicateBot"; botId: string }
   | { type: "markUnread"; botId: string }
@@ -932,14 +950,16 @@ export function reducer(state: AppState, action: Action): AppState {
   if (isNotificationFeedAction(action)) return { ...state, notifications: reduceNotificationFeed(state.notifications, action) };
   switch (action.type) {
     case "hydrate": {
-      const known = (id: string) => action.bots.some((b) => b.id === id) || action.groups.some((g) => g.id === id);
+      const incomingBots = [...action.bots, ...(action.instances ?? [])];
+      const known = (id: string) => incomingBots.some((b) => b.id === id) || action.groups.some((g) => g.id === id);
       const resume = action.resumeId;
       const resumed =
-        resume && (action.bots.some((b) => b.id === resume && !b.hidden) || action.groups.some((g) => g.id === resume)) ? resume : "";
+        resume && (incomingBots.some((b) => b.id === resume && !b.hidden) || action.groups.some((g) => g.id === resume)) ? resume : "";
       const selectedId = state.selectedId && known(state.selectedId) ? state.selectedId : resumed || (action.bots[0]?.id ?? "");
       const hydrated = {
         ...state,
-        bots: action.bots.map((bot) => {
+        projects: action.projects ?? state.projects ?? [],
+        bots: incomingBots.map((bot) => {
           const previous = state.bots.find((candidate) => candidate.id === bot.id);
           return keepBotNavigation(previous, previous ? { ...bot, tasks: mergeTaskStamps(previous.tasks, bot.tasks) } : bot,
             action.preserveNavigation === true && navigatedSince(previous, action.navigationSince, state.transcriptGeneration), action.taskIdsAtStart);
@@ -962,7 +982,7 @@ export function reducer(state: AppState, action: Action): AppState {
       };
       return reconcileSnapshotQueues(
         action.botQueuedMessages ? replaceBotQueues(hydrated, action.botQueuedMessages) : hydrated,
-        [...action.bots, ...action.groups],
+        [...incomingBots, ...action.groups],
       );
     }
     case "loadOlderMessages":
@@ -1038,8 +1058,45 @@ export function reducer(state: AppState, action: Action): AppState {
       return state.workflowFocusRunId === undefined && state.workflowFocusWorkflowId === undefined
         ? state
         : { ...state, workflowFocusRunId: undefined, workflowFocusWorkflowId: undefined };
-    case "showChat":
-      return state.activeView === "chat" ? state : { ...state, activeView: "chat" };
+    case "showChat": {
+      const selectedGroup = state.groups.find((group) => group.id === state.selectedId);
+      const selectedBot = state.bots.find((bot) => bot.id === state.selectedId);
+      const projectScoped = Boolean(selectedGroup?.projectId || selectedBot?.projectId);
+      if (state.activeView === "chat" && !projectScoped) return state;
+      const fallback = projectScoped ? state.bots.find((bot) => !bot.projectId && !bot.hidden) : undefined;
+      return { ...state, activeView: "chat", ...(fallback ? { selectedId: fallback.id } : {}) };
+    }
+    case "showProjects":
+      return state.activeView === "projects" ? state : { ...state, activeView: "projects", settingsOpen: false, computerOpen: false, inspectorOpen: false, activityOpen: false, publishedAppsOpen: false, appSettingsOpen: false, pluginsOpen: false };
+    case "showConversations":
+      return state.activeView === "conversations" ? state : { ...state, activeView: "conversations", settingsOpen: false, computerOpen: false, inspectorOpen: false, activityOpen: false, publishedAppsOpen: false, appSettingsOpen: false, pluginsOpen: false };
+    case "selectProjectItem": {
+      const room = state.groups.find((group) => group.id === action.id);
+      if (room) {
+        return {
+          ...state,
+          selectedId: room.id,
+          groups: state.groups.map((group) => (group.id === room.id ? { ...group, unread: false } : group)),
+        };
+      }
+      const bot = state.bots.find((candidate) => candidate.id === action.id);
+      if (!bot) return { ...state, selectedId: action.id };
+      return updateBot({ ...state, selectedId: bot.id, unreadDivider: openedUnreadDivider(state, bot.threadId, threadOpensUnread(bot), visibleMessages(bot), threadReadCursor(bot)) }, bot.id, (current) => ({
+        ...current,
+        tasks: current.tasks?.map((task) => task.threadId === current.threadId ? { ...task, unread: false } : task),
+      }));
+    }
+    case "projectPatched": {
+      const exists = state.projects.some((project) => project.id === action.project.id);
+      return { ...state, projects: exists ? state.projects.map((project) => project.id === action.project.id ? action.project : project) : [...state.projects, action.project] };
+    }
+    case "projectDeleted":
+      return {
+        ...state,
+        projects: state.projects.filter((project) => project.id !== action.projectId),
+        bots: state.bots.filter((bot) => bot.projectId !== action.projectId),
+        groups: state.groups.filter((group) => group.projectId !== action.projectId),
+      };
     case "showTeamMap":
     case "showFiles":
     case "showUsage":
@@ -1201,6 +1258,14 @@ export function reducer(state: AppState, action: Action): AppState {
         bots: [action.bot, ...state.bots.filter((bot) => bot.id !== action.bot.id)],
         ...(action.preserveSelection ? {} : { activeView: "chat" as const, selectedId: action.bot.id }),
       }, action.bot.id, "arrive");
+    case "removeBotsLocal": {
+      const gone = new Set(action.botIds);
+      const bots = state.bots.filter((b) => !gone.has(b.id));
+      const selectedId = gone.has(state.selectedId) ? (bots.find((b) => !b.hidden && !b.projectId)?.id ?? bots.find((b) => !b.hidden)?.id ?? "") : state.selectedId;
+      const deletingBots = { ...state.deletingBots };
+      for (const id of action.botIds) delete deletingBots[id];
+      return reconcileModelVariantSessions({ ...state, bots, selectedId, deletingBots });
+    }
     case "deleteBot": {
       const bots = state.bots.filter((b) => b.id !== action.botId);
       const selectedId =
@@ -1817,7 +1882,7 @@ export function reducer(state: AppState, action: Action): AppState {
       return action.cwd !== undefined ? state : { ...closeUnpinnedTray(state), selectedId: action.botId, activeView: "chat" };
     case "switchTask": {
       const { [action.threadId]: _old, ...backgroundThreadEvents } = state.backgroundThreadEvents;
-      return updateBot({ ...closeTrayUnlessShown(state, action.botId, action.threadId), backgroundThreadEvents, selectedId: action.botId, activeView: "chat" }, action.botId, (bot) => ({ ...bot, switchingTo: action.threadId }));
+      return updateBot({ ...closeTrayUnlessShown(state, action.botId, action.threadId), backgroundThreadEvents, selectedId: action.botId, activeView: action.preserveView ? state.activeView : "chat" }, action.botId, (bot) => ({ ...bot, switchingTo: action.threadId }));
     }
     case "switchTaskFailed":
       return updateBot(state, action.botId, (bot) => bot.switchingTo === action.threadId ? { ...bot, switchingTo: undefined } : bot);
@@ -1938,6 +2003,7 @@ export const initialState: AppState = {
   transcriptGeneration: {},
   bots: [],
   groups: [],
+  projects: [],
   sections: [],
   instances: [],
   config: null,
@@ -3185,11 +3251,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })
         .catch(() => {});
       const chat = () =>
-        api(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then(({ bots, groups, sections, computerControl, botQueuedMessages }) => {
+        api<any>(`/api/bots?messages=${MESSAGE_PAGE_SIZE}`).then(({ bots, instances, projects, groups, sections, computerControl, botQueuedMessages }) => {
           if (!alive) return;
           rawDispatch({
             type: "hydrate",
             bots,
+            instances,
+            projects,
             groups: groups ?? [],
             sections: sections ?? [],
             computerControl: computerControl ?? {},
@@ -3332,6 +3400,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           break;
         case "group.deleted":
           rawDispatch({ type: "groupDeleted", groupId: frame.groupId });
+          break;
+        case "project":
+          rawDispatch({ type: "projectPatched", project: frame.project });
+          break;
+        case "project.deleted":
+          rawDispatch({ type: "projectDeleted", projectId: frame.projectId });
           break;
         case "routine":
           rawDispatch({ type: "routinePatched", routine: frame.routine });

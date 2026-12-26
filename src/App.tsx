@@ -67,6 +67,7 @@ import { useAiSwitchKeeper } from "@/lib/ai-switch";
 import { useHudPublisher } from "@/hud/use-hud-publisher";
 import { WebPanelPage } from "@/components/WebPanelPage";
 import { WorkflowsPage } from "@/components/WorkflowsPage";
+import { WorkspaceViews } from "@/components/projects/WorkspaceViews";
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { state, dispatch } = useStore();
@@ -79,7 +80,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const { capabilities } = useDesktopCapabilities();
   const captionChrome = useCaptionChrome();
   const unreadCount =
-    state.bots.filter((bot) => !bot.hidden && botShowsUnread(bot)).length +
+    state.bots.filter((bot) => !bot.hidden && !bot.projectId && botShowsUnread(bot)).length +
     state.groups.filter((group) => group.unread).length;
   const remoteClient = window.ogb?.remoteClient?.active === true;
   const twoSidePanelsFit = useMediaQuery(TWO_SIDE_PANELS_FIT, true);
@@ -138,12 +139,16 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const calendarOriginRef = useRef<"chat" | "team-map" | "web-panel">("chat");
   const loading = loadingLine({ connected: state.connected, hydrated: state.hydrated === true, developer: import.meta.env.DEV });
   const group = state.groups.find((g) => g.id === state.selectedId);
-  const bot = group ? undefined : (state.bots.find((b) => b.id === state.selectedId) ?? state.bots[0]);
+  const selectedBot = state.bots.find((b) => b.id === state.selectedId);
+  const bot = group ? undefined : (selectedBot && !(state.activeView === "chat" && selectedBot.projectId)
+    ? selectedBot
+    : state.bots.find((b) => !b.projectId) ?? selectedBot ?? state.bots[0]);
   const notificationFeed = useNotificationFeed() && !remoteClient;
   const sidePanelOpen = (Boolean(bot) && (state.settingsOpen || state.computerOpen || state.inspectorOpen || state.activityOpen || state.publishedAppsOpen)) || (notificationFeed && state.notificationsOpen);
   const collapseSidebar = sidePanelOpen && !sidebarAndPanelFit;
   const calendarFocus = state.activeView === "routines" && state.routinesFocus.view === "calendar";
   const fullWidthView = calendarFocus || state.activeView === "workflow-console";
+  const isWorkspaceView = state.activeView === "projects" || state.activeView === "conversations";
 
   const noEngines =
     state.connected &&
@@ -161,6 +166,23 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     && state.activeView === "chat" && !(!remoteClient && localVmWorkspaceBotId);
   const firstRun = cloudFirstRun({ welcome: welcomeOnScreen, intent: cloudAsk, signIn: cloudSignIn || cloudJobWaiting });
 
+  const settingsPanel = bot && !remoteClient ? (
+    <BotSettingsPanel
+      key={`settings:${bot.id}`}
+      bot={bot}
+      overlay={(state.inspectorOpen || state.computerOpen || state.publishedAppsOpen || (notificationFeed && state.notificationsOpen)) && !twoSidePanelsFit}
+    />
+  ) : state.settingsOpen && bot && remoteClient ? (
+    <RemoteAgentSettingsPanel bot={bot} overlay={state.computerOpen && !twoSidePanelsFit} />
+  ) : null;
+
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("view");
+    if (requested === "projects") dispatch({ type: "showProjects" });
+    else if (requested === "conversations") dispatch({ type: "showConversations" });
+    else if (requested === "bots") dispatch({ type: "showChat" });
+  }, [dispatch]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.isComposing || state.shortcutsOpen) return;
@@ -172,7 +194,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
       const mod = e.metaKey || e.ctrlKey;
       if (!mod) return;
-      const bots = shortcutBots(state.bots.filter((b) => !b.hidden), shownBotIds(document.querySelector("[data-sidebar-root]")));
+      const bots = shortcutBots(state.bots.filter((b) => !b.hidden && !b.projectId), shownBotIds(document.querySelector("[data-sidebar-root]")));
       const step = e.shiftKey ? botCycleStep(e) : null;
       if (e.key.toLowerCase() === "n" && !e.altKey) {
         e.preventDefault();
@@ -331,6 +353,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         />
       )}
       <MimirRail />
+      {isWorkspaceView ? <WorkspaceViews rightPanel={settingsPanel} /> : <>
       {!fullWidthView && <Sidebar
         collapseToIcons={collapseSidebar}
         open={drawerOpen}
@@ -387,18 +410,9 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
             )}
           </main>
         )}
-        {/* Sibling panels need distinct keys: two keyed `bot.id` collide in React's keyed reconciliation. */}
-        {bot && !remoteClient && (
-          <BotSettingsPanel
-            key={`settings:${bot.id}`}
-            bot={bot}
-            overlay={(state.inspectorOpen || state.computerOpen || state.publishedAppsOpen || (notificationFeed && state.notificationsOpen)) && !twoSidePanelsFit}
-          />
-        )}
-        {state.settingsOpen && bot && remoteClient && (
-          <RemoteAgentSettingsPanel bot={bot} overlay={state.computerOpen && !twoSidePanelsFit} />
-        )}
+        {settingsPanel}
       </div>
+      </>}
       <FilePreviewOutlet />
       {state.computerOpen && bot && (
         remoteClient ? (

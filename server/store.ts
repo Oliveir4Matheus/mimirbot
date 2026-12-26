@@ -36,6 +36,9 @@ import type {
   WireMessage, WireTask, BotProject as BotProjectRecord,
 } from "../shared/wire.ts";
 import { movesThreadToTop, nextOpenThread } from "../shared/wire.ts";
+import { GENERAL_PROJECT_ID, type Project as ProjectRecord } from "../shared/projects.ts";
+import { ensureProjectAgentsFile, incorporateMigratedProjectInstructions, projectCwdStatus } from "./project-context.ts";
+import { runProjectsMigration } from "./projects-migration.ts";
 import { parseConnectorTools } from "./connector-tools.ts";
 import { sameModelSelection } from "../shared/thread-model.ts";
 import { initialGreetingMessage } from "./initial-greeting.ts"; import { createDefaultBot, defaultBotRefusal } from "./default-bot.ts";
@@ -81,8 +84,7 @@ export interface TaskRecord extends Omit<WireTask, TaskWireDerivedKeys> {
   askedAt?: number;
 }
 
-export type TaskWirePrivateKeys = "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "surfaceSource" | "askedAt";
-export type TaskWireDerivedKeys = "surfaceAuto" | "followsBotModel";
+export type TaskWirePrivateKeys = "resumeCursors" | "lastInstanceId" | "handedMessages" | "appliedCompactionId" | "contextFloor" | "lastContextModel" | "surfaceSource" | "askedAt";export type TaskWireDerivedKeys = "surfaceAuto" | "followsBotModel";
 export type TaskWireProjection = Pick<TaskRecord, Exclude<keyof TaskRecord, TaskWirePrivateKeys>> & Pick<WireTask, TaskWireDerivedKeys>;
 type AssertExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : never) : never;
 type AssertSameKeys<A, B> = [keyof A] extends [keyof B] ? ([keyof B] extends [keyof A] ? true : never) : never;
@@ -100,8 +102,24 @@ export function toWireTask(task: TaskRecord, botModel: ModelSelection): WireTask
 
 const ASK_NOW = { approvalMode: "ask" as const, autoApprove: false, alwaysAllow: [] as string[] };
 
+const INSTANCE_INHERITED_PERSIST_KEYS = [
+  "name", "title", "description", "soul", "soulHash", "soulDrift", "color", "mascotExpression", "mascotBody",
+  "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY", "modelSelection", "projectChief", "projectArchived",
+] as const;
+
+/** Instances are thin references: persona and default model are resolved live, never copied into bots.json. */
+function persistedBotRecord(bot: BotRecord): Record<string, unknown> {
+  const { busy: _busy, activity: _activity, tasks, ...record } = bot as BotRecord & Record<string, unknown>;
+  const stored: Record<string, unknown> = {
+    ...record,
+    ...(tasks ? { tasks: tasks.map(({ busy: _taskBusy, activity: _taskActivity, turnStartedAt: _taskTurnStarted, ...task }) => persistedPin(task)) } : {}),
+  };
+  if (bot.projectId) for (const key of INSTANCE_INHERITED_PERSIST_KEYS) delete stored[key];
+  return stored;
+}
+
 const TASK_PATCH_FIELDS = [
-  "title", "projectId", "modelSelection", "approvalMode", "autoApprove", "alwaysAllow",
+  "title", "projectId", "folderId", "modelSelection", "approvalMode", "autoApprove", "alwaysAllow",
   "unread", "lastReadMessageId", "rewound", "archivedAt", "pinned", "pinnedMessageId", "resumeCursors", "lastInstanceId", "cwd",
   "routineRunId", "surface", "surfaceSource", "snoozedUntil", "link", "linkAuto", "appliedCompactionId", "contextFloor", "lastContextModel",
 ] as const satisfies readonly (keyof TaskRecord)[];
@@ -133,10 +151,14 @@ export type StoreChange =
   /** The fleet was reordered as a whole; the broadcast carries every id in its new place. */
   | { type: "bots.order" }
   | { type: "group"; groupId: string }
-  | { type: "group.deleted"; groupId: string };
+  | { type: "group.deleted"; groupId: string }
+  | { type: "project"; projectId: string }
+  | { type: "project.deleted"; projectId: string };
 
 export const UNTITLED_TASK = "New task";
 export const UNTITLED_THREAD = "New thread";
+
+export const PROJECT_FOLDER_ALIASES = ["folders", "projects"] as const;
 
 /** Every title (a bot's or a person's) passes through here, so equality tells a machine-made title from a rename. */
 const TASK_TITLE_MAX = 80;
@@ -164,10 +186,23 @@ export function titleFromLlm(raw: string): string | null {
   return line.length >= 1 && line.length <= 48 ? line : null;
 }
 
+export type BotPersonaField = "name" | "title" | "description" | "soul" | "soulHash" | "soulDrift" | "color" | "mascotExpression" | "mascotBody" | "avatarUrl" | "avatarCrop" | "avatarZoom" | "avatarFocusX" | "avatarFocusY";
+
+/** A project instance's own overrides over its live inherited bot identity. */
+export type InstanceProfileOverride = Partial<Pick<BotRecord, BotPersonaField>>;
+
 export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
   tasks?: TaskRecord[];
   avatarUrl?: string;
   resumeCursors: Record<string, unknown>;
+  /** Identity fields this instance owns instead of inheriting from its source bot. */
+  profileOverride?: InstanceProfileOverride;
+  /** Model default chosen for this instance; absent follows the source bot's default live. */
+  modelOverride?: ModelSelection;
+  /** Internal: this instance is its project's chief. */
+  projectChief?: boolean;
+  /** Internal: its project is archived, so execution is paused without archiving the member itself. */
+  projectArchived?: boolean;
   /** Elevation journal: Full/Custom runs as Ask until Electron confirms the prepared reply; a marker surviving a restart is revoked on load. */
   approvalGrant?: {
     requestId: string;
@@ -184,13 +219,14 @@ export interface BotRecord extends Omit<WireBot, "avatarUrl" | "tasks"> {
   assignedSkills?: string[];
 }
 
-export type BotWirePrivateKeys = "resumeCursors" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "assignedSkills";
+export type BotWirePrivateKeys = "resumeCursors" | "tasks" | "avatarUrl" | "approvalGrant" | "lastProfileRequestId" | "lastTeamSetupReceipt" | "packageBase" | "assignedSkills" | "profileOverride" | "modelOverride" | "projectChief" | "projectArchived";
 export type BotWireProjection = Pick<BotRecord, Exclude<keyof BotRecord, BotWirePrivateKeys>>;
 export type BotWireProjectionIsExact = AssertExact<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection> & AssertSameKeys<Omit<WireBot, "avatarUrl" | "tasks">, BotWireProjection>;
 export const botWireProjectionIsExact: BotWireProjectionIsExact = true;
 
 const BOTS_FILE = join(DATA_DIR, "bots.json");
 const GROUPS_FILE = join(DATA_DIR, "groups.json");
+const PROJECTS_FILE = join(DATA_DIR, "projects.json");
 const THREAD_MODEL_COPIES_CLEARED = join(DATA_DIR, "thread-model-copies-cleared");
 const ASKED_AT_FILLED = join(DATA_DIR, "asked-at-filled");
 
@@ -314,6 +350,7 @@ function taskCountsAsBotUnread(task: { unread?: boolean; routineRunId?: string }
 export class Store {
   bots: BotRecord[] = [];
   groups: GroupRecord[] = [];
+  projects: ProjectRecord[] = [];
   private threads = new ThreadCache(() => this.busyThreadIds());
   private defaultSelection: () => ModelSelection;
   private completeNewBotSelection: (selection: ModelSelection) => ModelSelection;
@@ -336,7 +373,7 @@ export class Store {
     this.driverKindOf = driverKindOf;
     this.initialLanguage = initialLanguage;
     mkdirSync(DATA_DIR, { recursive: true });
-    for (const file of [BOTS_FILE, GROUPS_FILE]) tightenRegistryFile(file);
+    for (const file of [BOTS_FILE, GROUPS_FILE, PROJECTS_FILE]) tightenRegistryFile(file);
     // An unreadable bots.json must never read as "every member was deleted".
     let botsLoaded = false;
     try {
@@ -350,12 +387,34 @@ export class Store {
     } catch {
       this.groups = [];
     }
+    let projectsMigrated = false;
+    try {
+      const raw: unknown = JSON.parse(readFileSync(PROJECTS_FILE, "utf8"));
+      const list = Array.isArray(raw) ? raw : (raw && typeof raw === "object" ? (raw as { projects?: unknown }).projects : undefined);
+      this.projects = Array.isArray(list) ? list.filter((entry): entry is ProjectRecord => Boolean(entry) && typeof entry === "object" && typeof (entry as ProjectRecord).id === "string" && typeof (entry as ProjectRecord).name === "string") : [];
+    } catch {
+      this.projects = [];
+    }
+    if (!this.projects.some((project) => project.id === GENERAL_PROJECT_ID)) {
+      this.projects.unshift({ id: GENERAL_PROJECT_ID, name: "General", builtin: true, createdAt: Date.now() });
+      projectsMigrated = true;
+    } else {
+      const general = this.projects.find((project) => project.id === GENERAL_PROJECT_ID)!;
+      if (general.builtin !== true) { general.builtin = true; projectsMigrated = true; }
+    }
     this.rememberSections([...this.bots, ...this.groups].map((record) => record.section));
     let botsMigrated = false;
     const browserProfileAliases = loadBrowserProfileIdAliases();
     const chiefSectionsSeen = new Set<string>();
     let groupsMigrated = false;
     for (const b of this.bots) {
+      const instance = Boolean(b.projectId);
+      if (instance) {
+        if (b.chiefOfStaff !== undefined) { delete b.chiefOfStaff; botsMigrated = true; }
+        if (b.managedSections !== undefined) { delete b.managedSections; botsMigrated = true; }
+        this.syncInstanceFolders(b, () => { botsMigrated = true; });
+        continue;
+      }
       if (b.busy || (b.activity !== undefined && b.activity !== "idle")) botsMigrated = true;
       b.busy = false;
       b.activity = "idle"; if (grantScopedApps(b)) botsMigrated = true;
@@ -538,9 +597,12 @@ export class Store {
     const clearModelCopies = !existsSync(THREAD_MODEL_COPIES_CLEARED) && (botsLoaded || !existsSync(BOTS_FILE));
     const fillAskedAts = !existsSync(ASKED_AT_FILLED) && (botsLoaded || !existsSync(BOTS_FILE));
     for (const b of this.bots) {
-      if (b.projects?.some((project) => "modelSelection" in project)) {
-        b.projects = b.projects.map(({ id, name, emoji }) => ({ id, name, ...(isProjectEmoji(emoji) ? { emoji } : {}) }));
-        botsMigrated = true;
+      this.syncInstanceFolders(b, () => { botsMigrated = true; });
+      if (b.tasks) {
+        for (const task of b.tasks) {
+          if (task.folderId === undefined && task.projectId !== undefined) { task.folderId = task.projectId; botsMigrated = true; }
+          if (task.projectId !== task.folderId) { task.projectId = task.folderId; botsMigrated = true; }
+        }
       }
       if (!b.tasks?.length) {
         b.tasks = [{
@@ -603,6 +665,25 @@ export class Store {
       this.mirrorActiveTask(b, active);
       b.unread = b.tasks.some(taskCountsAsBotUnread);
     }
+    for (const b of this.bots) {
+      if (!b.projectId) continue;
+      this.syncInstanceIdentity(b, () => { botsMigrated = true; });
+      this.syncProjectFlags(b, () => { botsMigrated = true; });
+      if (!b.tasks?.length) {
+        b.tasks = [{
+          threadId: b.threadId,
+          title: UNTITLED_THREAD,
+          createdAt: b.createdAt,
+          updatedAt: b.createdAt,
+          resumeCursors: {},
+          unread: false,
+          activity: "idle",
+          busy: false,
+        }];
+        botsMigrated = true;
+      }
+    }
+    if (projectsMigrated) this.saveProjects();
     if (botsMigrated) this.saveBots();
     if (clearModelCopies) writeFileAtomic(THREAD_MODEL_COPIES_CLEARED, "Threads follow their bot's model; the copies older builds made are cleared.\n", { mode: 0o600 });
     const knownThreads = new Set([
@@ -619,6 +700,141 @@ export class Store {
     // After the roster loads, so identity resolution sees which opener ids are live.
     this.repairDuplicatePairConversations();
     this.registeringInitialSections = false;
+    try {
+      runProjectsMigration(this);
+    } catch (error) {
+      console.warn(`[projects-migration] migration stopped; saved registries were recovered: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  private syncInstanceFolders(bot: BotRecord, markDirty: () => void): void {
+    const folders = bot.folders ?? bot.projects;
+    if (folders) {
+      const normalized = folders.map((folder) => ({ id: folder.id, name: folder.name, ...(isProjectEmoji(folder.emoji) ? { emoji: folder.emoji } : {}) }));
+      if (JSON.stringify(normalized) !== JSON.stringify(bot.folders ?? bot.projects)) markDirty();
+      bot.folders = normalized;
+      bot.projects = normalized;
+    } else if (bot.folders !== undefined || bot.projects !== undefined) {
+      bot.folders = [];
+      bot.projects = [];
+      markDirty();
+    }
+  }
+
+  private inheritedIdentityFor(bot: BotRecord): Partial<BotRecord> {
+    const source = bot.sourceBotId ? this.bots.find((candidate) => candidate.id === bot.sourceBotId && !candidate.projectId) : undefined;
+    const fields: BotPersonaField[] = ["name", "title", "description", "soul", "soulHash", "soulDrift", "color", "mascotExpression", "mascotBody", "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY"];
+    const out: Partial<BotRecord> = {};
+    if (source) {
+      for (const field of fields) {
+        const value = (source as unknown as Record<string, unknown>)[field];
+        if (value === undefined) delete (out as unknown as Record<string, unknown>)[field];
+        else (out as unknown as Record<string, unknown>)[field] = structuredClone(value);
+      }
+    }
+    const override = bot.profileOverride;
+    if (override) {
+      for (const field of fields) {
+        if (override[field] !== undefined) (out as unknown as Record<string, unknown>)[field] = structuredClone(override[field]);
+      }
+    }
+    if (out.soul !== undefined && override?.soulHash === undefined) out.soulHash = soulHash(out.soul);
+    return out;
+  }
+
+  private syncInstanceIdentity(bot: BotRecord, markDirty: () => void): void {
+    if (!bot.projectId) return;
+    const source = bot.sourceBotId ? this.bots.find((candidate) => candidate.id === bot.sourceBotId && !candidate.projectId) : undefined;
+    const identity = this.inheritedIdentityFor(bot);
+    for (const [key, value] of Object.entries(identity)) {
+      if ((bot as unknown as Record<string, unknown>)[key] !== value) {
+        (bot as unknown as Record<string, unknown>)[key] = value;
+        markDirty();
+      }
+    }
+    const model = bot.modelOverride ?? source?.modelSelection;
+    if (model && JSON.stringify(model) !== JSON.stringify(bot.modelSelection)) {
+      bot.modelSelection = structuredClone(model);
+      markDirty();
+    }
+    if (bot.chiefOfStaff !== undefined) { delete bot.chiefOfStaff; markDirty(); }
+    if (bot.managedSections !== undefined) { delete bot.managedSections; markDirty(); }
+  }
+
+  private syncProjectFlags(bot: BotRecord, markDirty: () => void): void {
+    if (!bot.projectId) return;
+    const project = this.projects.find((candidate) => candidate.id === bot.projectId);
+    const chief = Boolean(project && project.chiefInstanceId === bot.id && bot.archivedAt === undefined);
+    if (Boolean(bot.projectChief) !== chief) { bot.projectChief = chief || undefined; markDirty(); }
+    const archived = Boolean(project?.archivedAt);
+    if (Boolean(bot.projectArchived) !== archived) { bot.projectArchived = archived || undefined; markDirty(); }
+  }
+
+  /** The live projection a client or prompt sees for an instance: inherited identity plus its own overrides. */
+  resolveInstanceView(bot: BotRecord): BotRecord {
+    if (!bot.projectId) return bot;
+    const view = { ...bot, tasks: bot.tasks };
+    const source = bot.sourceBotId ? this.bots.find((candidate) => candidate.id === bot.sourceBotId && !candidate.projectId) : undefined;
+    const identity = this.inheritedIdentityFor(bot);
+    for (const [key, value] of Object.entries(identity)) (view as unknown as Record<string, unknown>)[key] = value;
+    const model = bot.modelOverride ?? source?.modelSelection;
+    if (model) view.modelSelection = structuredClone(model);
+    const project = this.projects.find((candidate) => candidate.id === bot.projectId);
+    view.projectChief = Boolean(project && project.chiefInstanceId === bot.id && bot.archivedAt === undefined) || undefined;
+    view.projectArchived = Boolean(project?.archivedAt) || undefined;
+    return view;
+  }
+
+  /** Resolves live inheritance at the start of a turn, never during one already running. */
+  botForTurn(botId: string): BotRecord | null {
+    const bot = this.bot(botId);
+    if (!bot) return null;
+    if (!bot.projectId) return bot;
+    let changed = false;
+    this.syncInstanceIdentity(bot, () => { changed = true; });
+    this.syncProjectFlags(bot, () => { changed = true; });
+    if (changed) {
+      try { this.saveBots(); } catch (error) { console.warn(`store: could not persist refreshed instance identity for ${bot.id}`, error); }
+    }
+    return bot;
+  }
+
+  projectRecord(id: string): ProjectRecord | undefined {
+    return this.projects.find((project) => project.id === id);
+  }
+
+  projectForBot(botId: string): ProjectRecord | undefined {
+    const bot = this.bot(botId);
+    return bot?.projectId ? this.projectRecord(bot.projectId) : undefined;
+  }
+
+  projectInstances(projectId: string, includeArchived = true): BotRecord[] {
+    return this.bots.filter((bot) => bot.projectId === projectId && (includeArchived || (bot.archivedAt === undefined && !bot.projectArchived)));
+  }
+
+  setGeneralContext(text: string): boolean {
+    const general = this.projectRecord(GENERAL_PROJECT_ID);
+    if (!general) return false;
+    if (text.trim()) general.generalContext = text;
+    else delete general.generalContext;
+    general.updatedAt = Date.now();
+    this.saveProjects();
+    this.emitProject(general.id);
+    return true;
+  }
+
+  assignRoomToProject(groupId: string, projectId: string | undefined): GroupRecord | null {
+    const group = this.group(groupId);
+    if (!group) return null;
+    if (projectId) group.projectId = projectId;
+    else delete group.projectId;
+    this.saveGroups();
+    this.emit({ type: "group", groupId: group.id });
+    return group;
+  }
+
+  private saveProjects(): void {
+    writeFileAtomicIfChanged(PROJECTS_FILE, JSON.stringify(this.projects, null, 2), { mode: 0o600 });
   }
 
   /** In memory only: message writes must not rewrite bots.json. */
@@ -715,10 +931,7 @@ export class Store {
 
   private saveBots(bots: BotRecord[] = this.bots, registerSections = true) {
     if (registerSections) this.rememberSections([...this.bots, ...bots].map((bot) => bot.section));
-    writeFileAtomicIfChanged(BOTS_FILE, JSON.stringify(bots.map(({ busy: _busy, activity: _activity, ...bot }) => ({
-      ...bot,
-      tasks: bot.tasks?.map(({ busy: _taskBusy, activity: _taskActivity, turnStartedAt: _taskTurnStarted, ...task }) => persistedPin(task)),
-    })), null, 2), { mode: 0o600 });
+    writeFileAtomicIfChanged(BOTS_FILE, JSON.stringify(bots.map(persistedBotRecord), null, 2), { mode: 0o600 });
   }
 
   private saveGroups(groups: GroupRecord[] = this.groups, registerSections = true) {
@@ -868,7 +1081,7 @@ export class Store {
     setup?: {
       bulletin?: string;
       defaultResponder?: GroupDefaultResponder;
-      completed?: boolean; id?: string; threadId?: string;
+      completed?: boolean; id?: string; threadId?: string; projectId?: string;
     },
   ): GroupRecord {
     this.rememberSections([section]);
@@ -888,6 +1101,7 @@ export class Store {
       dm: dm || undefined,
       busyBotId: null,
       section,
+      ...(setup?.projectId ? { projectId: setup.projectId } : {}),
     };
     if (!dm) {
       group.tasks = [{ threadId, title: UNTITLED_TASK, createdAt, updatedAt: createdAt }];
@@ -1324,6 +1538,350 @@ export class Store {
     return this.bots.find((b) => b.threadId === threadId || b.tasks?.some((t) => t.threadId === threadId)) ?? null;
   }
 
+  private emitProject(projectId: string): void {
+    this.emit({ type: "project", projectId });
+  }
+
+  createWorkspaceProject(input: { name: string; emoji?: string | null; description?: string | null; cwd?: string | null; id?: string; createdAt?: number; generalContext?: string; migratedInstructions?: string }): ProjectRecord | null {
+    if (!input || typeof input.name !== "string" || !input.name.trim() || input.name.trim().length > 80) return null;
+    if (input.emoji !== undefined && input.emoji !== null && !isProjectEmoji(input.emoji)) return null;
+    if (input.cwd !== undefined && input.cwd !== null) {
+      const status = projectCwdStatus(input.cwd);
+      if (!status.ok) throw new Error(status.message);
+      ensureProjectAgentsFile(input.cwd);
+      if (input.migratedInstructions?.trim()) incorporateMigratedProjectInstructions(input.cwd, input.migratedInstructions);
+    }
+    const now = input.createdAt ?? Date.now();
+    const project: ProjectRecord = {
+      id: input.id ?? newId(),
+      name: input.name.trim(),
+      ...(input.emoji ? { emoji: input.emoji } : {}),
+      ...(input.description?.trim() ? { description: input.description.trim().slice(0, 500) } : {}),
+      ...(input.cwd ? { cwd: input.cwd } : {}),
+      ...(input.generalContext ? { generalContext: input.generalContext } : {}),
+      ...(input.migratedInstructions?.trim() && !input.cwd ? { migratedInstructions: input.migratedInstructions.trim() } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+    if (this.projects.some((candidate) => candidate.id === project.id)) return null;
+    this.projects.push(project);
+    this.saveProjects();
+    this.emitProject(project.id);
+    return project;
+  }
+
+  patchWorkspaceProject(id: string, patch: { name?: string; emoji?: string | null; description?: string | null; cwd?: string | null }): ProjectRecord | null {
+    const project = this.projectRecord(id);
+    if (!project) return null;
+    if (project.builtin && patch.cwd !== undefined) return null;
+    if (patch.name !== undefined) {
+      if (typeof patch.name !== "string" || !patch.name.trim() || patch.name.trim().length > 80) return null;
+      if (project.builtin) return null;
+    }
+    if (patch.emoji !== undefined && patch.emoji !== null && !isProjectEmoji(patch.emoji)) return null;
+    if (patch.cwd !== undefined && patch.cwd !== null) {
+      const status = projectCwdStatus(patch.cwd);
+      if (!status.ok) throw new Error(status.message);
+      ensureProjectAgentsFile(patch.cwd);
+    }
+    if (patch.name !== undefined) project.name = patch.name.trim();
+    if (patch.description !== undefined) {
+      const text = patch.description?.trim();
+      if (text) project.description = text.slice(0, 500);
+      else delete project.description;
+    }
+    if (patch.emoji === null) delete project.emoji;
+    else if (patch.emoji !== undefined) project.emoji = patch.emoji;
+    if (patch.cwd !== undefined) {
+      if (patch.cwd) {
+        project.cwd = patch.cwd;
+        if (project.migratedInstructions?.trim()) {
+          incorporateMigratedProjectInstructions(patch.cwd, project.migratedInstructions);
+          delete project.migratedInstructions;
+        } else ensureProjectAgentsFile(patch.cwd);
+      } else delete project.cwd;
+    }
+    project.updatedAt = Date.now();
+    this.saveProjects();
+    this.emitProject(project.id);
+    return project;
+  }
+
+  archiveWorkspaceProject(id: string): ProjectRecord | null {
+    const project = this.projectRecord(id);
+    if (!project || project.builtin) return null;
+    if (project.archivedAt === undefined) {
+      project.archivedAt = Date.now();
+      project.updatedAt = project.archivedAt;
+      this.saveProjects();
+    }
+    for (const instance of this.projectInstances(id)) {
+      this.syncInstanceIdentity(instance, () => {});
+      this.syncProjectFlags(instance, () => {});
+      this.emit({ type: "bot", botId: instance.id });
+    }
+    this.emitProject(id);
+    return project;
+  }
+
+  restoreWorkspaceProject(id: string): ProjectRecord | null {
+    const project = this.projectRecord(id);
+    if (!project || project.builtin) return null;
+    if (project.archivedAt !== undefined) {
+      delete project.archivedAt;
+      project.updatedAt = Date.now();
+      this.saveProjects();
+    }
+    for (const instance of this.projectInstances(id)) {
+      this.syncProjectFlags(instance, () => {});
+      this.emit({ type: "bot", botId: instance.id });
+    }
+    this.emitProject(id);
+    return project;
+  }
+
+  addBotToProject(projectId: string, sourceBotId: string, opts: { reuseInstanceId?: string; reuseArchived?: boolean; createNew?: boolean } = {}):
+    | { ok: true; instance: BotRecord; reused: boolean }
+    | { ok: false; reason: "project-not-found" | "builtin" | "source-not-found" | "already-member" | "needs-choice"; archivedInstances?: BotRecord[] } {
+    const project = this.projectRecord(projectId);
+    if (!project) return { ok: false, reason: "project-not-found" };
+    if (project.builtin) return { ok: false, reason: "builtin" };
+    const source = this.bot(sourceBotId);
+    if (!source || source.projectId) return { ok: false, reason: "source-not-found" };
+    const memberships = this.bots.filter((bot) => bot.projectId === projectId && bot.sourceBotId === sourceBotId);
+    if (memberships.some((bot) => bot.archivedAt === undefined)) return { ok: false, reason: "already-member" };
+    const archived = memberships.filter((bot) => bot.archivedAt !== undefined);
+    if (archived.length && !opts.reuseInstanceId && !opts.reuseArchived && !opts.createNew) {
+      return { ok: false, reason: "needs-choice", archivedInstances: archived };
+    }
+    if (opts.reuseInstanceId || opts.reuseArchived) {
+      const target = opts.reuseInstanceId
+        ? archived.find((bot) => bot.id === opts.reuseInstanceId)
+        : [...archived].sort((left, right) => (right.archivedAt ?? 0) - (left.archivedAt ?? 0))[0];
+      if (!target) return { ok: false, reason: "needs-choice", archivedInstances: archived };
+      delete target.archivedAt;
+      this.syncInstanceIdentity(target, () => {});
+      const currentChief = project.chiefInstanceId ? this.bot(project.chiefInstanceId) : undefined;
+      if (!currentChief || currentChief.archivedAt !== undefined || currentChief.projectId !== projectId) {
+        project.chiefInstanceId = target.id;
+        project.updatedAt = Date.now();
+      }
+      this.syncProjectFlags(target, () => {});
+      for (const instance of this.projectInstances(projectId)) this.syncProjectFlags(instance, () => {});
+      this.saveBots();
+      this.saveProjects();
+      this.emit({ type: "bot", botId: target.id });
+      this.emitProject(projectId);
+      return { ok: true, instance: target, reused: true };
+    }
+    const id = newId();
+    const threadId = newId();
+    const createdAt = Date.now();
+    const instance: BotRecord = {
+      id,
+      threadId,
+      createdAt,
+      projectId,
+      sourceBotId,
+      name: source.name,
+      title: source.title ?? "",
+      description: source.description ?? "",
+      soul: source.soul ?? "",
+      soulHash: source.soulHash ?? soulHash(source.soul ?? ""),
+      notifications: true,
+      color: source.color,
+      ...(source.mascotExpression !== undefined ? { mascotExpression: source.mascotExpression } : {}),
+      ...(source.mascotBody !== undefined ? { mascotBody: source.mascotBody } : {}),
+      ...(source.avatarUrl !== undefined ? { avatarUrl: source.avatarUrl } : {}),
+      ...(source.avatarCrop !== undefined ? { avatarCrop: source.avatarCrop } : {}),
+      ...(source.avatarZoom !== undefined ? { avatarZoom: source.avatarZoom } : {}),
+      ...(source.avatarFocusX !== undefined ? { avatarFocusX: source.avatarFocusX } : {}),
+      ...(source.avatarFocusY !== undefined ? { avatarFocusY: source.avatarFocusY } : {}),
+      modelSelection: structuredClone(source.modelSelection),
+      approvalMode: "ask",
+      autoApprove: false,
+      alwaysAllow: [],
+      unread: false,
+      resumeCursors: {},
+      folders: [],
+      projects: [],
+      tasks: [{ threadId, title: UNTITLED_THREAD, createdAt, updatedAt: createdAt, resumeCursors: {}, unread: false, activity: "idle", busy: false }],
+    };
+    this.bots.unshift(instance);
+    const currentChief = project.chiefInstanceId ? this.bot(project.chiefInstanceId) : undefined;
+    if (!currentChief || currentChief.archivedAt !== undefined || currentChief.projectId !== projectId) {
+      project.chiefInstanceId = instance.id;
+      project.updatedAt = createdAt;
+    }
+    this.syncProjectFlags(instance, () => {});
+    for (const member of this.projectInstances(projectId)) this.syncProjectFlags(member, () => {});
+    this.saveBots();
+    this.saveProjects();
+    this.emit({ type: "bot", botId: instance.id });
+    this.emitProject(projectId);
+    return { ok: true, instance, reused: false };
+  }
+
+  setProjectChief(projectId: string, instanceId: string): ProjectRecord | null {
+    const project = this.projectRecord(projectId);
+    const instance = this.bot(instanceId);
+    if (!project || project.builtin || !instance || instance.projectId !== projectId || instance.archivedAt !== undefined) return null;
+    if (project.chiefInstanceId === instanceId) return project;
+    project.chiefInstanceId = instanceId;
+    project.updatedAt = Date.now();
+    for (const member of this.projectInstances(projectId)) {
+      this.syncProjectFlags(member, () => {});
+      this.emit({ type: "bot", botId: member.id });
+    }
+    this.saveProjects();
+    this.emitProject(projectId);
+    return project;
+  }
+
+  removeBotFromProject(projectId: string, instanceId: string, opts: { successorInstanceId?: string; archiveProject?: boolean } = {}):
+    | { ok: true; project: ProjectRecord; instance: BotRecord; archivedProject: boolean }
+    | { ok: false; reason: "project-not-found" | "builtin" | "instance-not-found" | "not-member" | "need-successor" | "invalid-successor" } {
+    const project = this.projectRecord(projectId);
+    if (!project) return { ok: false, reason: "project-not-found" };
+    if (project.builtin) return { ok: false, reason: "builtin" };
+    const instance = this.bot(instanceId);
+    if (!instance || instance.projectId !== projectId) return { ok: false, reason: "instance-not-found" };
+    if (instance.archivedAt !== undefined) return { ok: false, reason: "not-member" };
+    const active = this.projectInstances(projectId, false);
+    const isChief = project.chiefInstanceId === instanceId;
+    if (isChief && active.length > 1 && !opts.successorInstanceId && !opts.archiveProject) return { ok: false, reason: "need-successor" };
+    if (isChief && opts.successorInstanceId) {
+      const successor = active.find((candidate) => candidate.id === opts.successorInstanceId && candidate.id !== instanceId);
+      if (!successor) return { ok: false, reason: "invalid-successor" };
+      project.chiefInstanceId = successor.id;
+    } else if (isChief) {
+      delete project.chiefInstanceId;
+    }
+    instance.archivedAt = Date.now();
+    let archivedProject = false;
+    if (active.length <= 1 || opts.archiveProject) {
+      if (project.archivedAt === undefined) project.archivedAt = Date.now();
+      archivedProject = true;
+    }
+    project.updatedAt = Date.now();
+    for (const member of this.projectInstances(projectId)) {
+      this.syncProjectFlags(member, () => {});
+      this.emit({ type: "bot", botId: member.id });
+    }
+    this.saveBots();
+    this.saveProjects();
+    const affectedRooms = this.groups.filter((group) => group.projectId === projectId && !group.dm && group.memberIds.includes(instanceId));
+    for (const room of affectedRooms) {
+      room.memberIds = room.memberIds.filter((member) => member !== instanceId);
+      room.defaultResponder = normalizeGroupDefaultResponder(room.defaultResponder, room.memberIds, false);
+    }
+    if (affectedRooms.length) {
+      try { this.saveGroups(); } catch (error) { console.warn("store: room cleanup after project member removal will retry on restart", error); }
+    }
+    this.emitProject(projectId);
+    for (const room of affectedRooms) this.emit({ type: "group", groupId: room.id });
+    return { ok: true, project, instance, archivedProject };
+  }
+
+  restoreProjectInstance(projectId: string, instanceId: string): { ok: true; instance: BotRecord } | { ok: false; reason: "project-not-found" | "builtin" | "instance-not-found" | "not-member" | "already-member" | "needs-choice" } {
+    const project = this.projectRecord(projectId);
+    if (!project) return { ok: false, reason: "project-not-found" };
+    if (project.builtin) return { ok: false, reason: "builtin" };
+    const instance = this.bot(instanceId);
+    if (!instance || instance.projectId !== projectId) return { ok: false, reason: "instance-not-found" };
+    if (instance.archivedAt === undefined) return { ok: false, reason: "already-member" };
+    if (instance.sourceBotId && this.bots.some((bot) => bot.projectId === projectId && bot.sourceBotId === instance.sourceBotId && bot.archivedAt === undefined)) {
+      return { ok: false, reason: "needs-choice" };
+    }
+    delete instance.archivedAt;
+    this.syncInstanceIdentity(instance, () => {});
+    if (!project.chiefInstanceId) project.chiefInstanceId = instance.id;
+    project.updatedAt = Date.now();
+    for (const member of this.projectInstances(projectId)) {
+      this.syncProjectFlags(member, () => {});
+      this.emit({ type: "bot", botId: member.id });
+    }
+    this.saveBots();
+    this.saveProjects();
+    this.emitProject(projectId);
+    return { ok: true, instance };
+  }
+
+  deleteWorkspaceProject(id: string): boolean {
+    const project = this.projectRecord(id);
+    if (!project || project.builtin) return false;
+    const instances = this.projectInstances(id);
+    const rooms = this.groups.filter((group) => group.projectId === id);
+    for (const room of rooms) this.deleteGroup(room.id);
+    for (const instance of instances) {
+      this.deleteBot(instance.id);
+    }
+    const next = this.projects.filter((candidate) => candidate.id !== id);
+    this.projects = next;
+    this.saveProjects();
+    this.emit({ type: "project.deleted", projectId: id });
+    return true;
+  }
+
+  /** Deletes an original's instances, preserving the project but requiring a new chief or archive. */
+  deleteInstancesForOriginal(sourceBotId: string): number {
+    const instances = this.bots.filter((bot) => bot.sourceBotId === sourceBotId && bot.projectId);
+    let deleted = 0;
+    for (const instance of instances) {
+      const project = this.projectRecord(instance.projectId!);
+      if (project?.chiefInstanceId === instance.id) {
+        delete project.chiefInstanceId;
+        project.updatedAt = Date.now();
+        this.saveProjects();
+        this.emitProject(project.id);
+      }
+      if (this.deleteBot(instance.id)) deleted += 1;
+    }
+    for (const project of this.projects) {
+      for (const member of this.projectInstances(project.id)) this.syncProjectFlags(member, () => {});
+      if (project.chiefInstanceId && !this.bot(project.chiefInstanceId)) {
+        delete project.chiefInstanceId;
+        project.updatedAt = Date.now();
+        this.saveProjects();
+      }
+    }
+    return deleted;
+  }
+
+  /** Turns an original's instances independent with a snapshot of the persona and model they inherited. */
+  materializeInstancesForOriginal(sourceBotId: string): BotRecord[] {
+    const changed: BotRecord[] = [];
+    for (const instance of this.bots) {
+      if (instance.sourceBotId !== sourceBotId || !instance.projectId) continue;
+      const view = this.resolveInstanceView(instance);
+      const snapshot: InstanceProfileOverride = {
+        name: view.name,
+        title: view.title,
+        description: view.description,
+        soul: view.soul,
+        soulHash: soulHash(view.soul ?? ""),
+        color: view.color,
+        ...(view.mascotExpression !== undefined ? { mascotExpression: view.mascotExpression } : {}),
+        ...(view.mascotBody !== undefined ? { mascotBody: view.mascotBody } : {}),
+        ...(view.avatarUrl !== undefined ? { avatarUrl: view.avatarUrl } : {}),
+        ...(view.avatarCrop !== undefined ? { avatarCrop: view.avatarCrop } : {}),
+        ...(view.avatarZoom !== undefined ? { avatarZoom: view.avatarZoom } : {}),
+        ...(view.avatarFocusX !== undefined ? { avatarFocusX: view.avatarFocusX } : {}),
+        ...(view.avatarFocusY !== undefined ? { avatarFocusY: view.avatarFocusY } : {}),
+      };
+      instance.profileOverride = snapshot;
+      instance.modelOverride = structuredClone(view.modelSelection);
+      delete instance.sourceBotId;
+      this.syncInstanceIdentity(instance, () => {});
+      changed.push(instance);
+    }
+    if (changed.length) {
+      this.saveBots();
+      for (const instance of changed) this.emit({ type: "bot", botId: instance.id });
+    }
+    return changed;
+  }
+
   private newBotSelection(requested?: ModelSelection): ModelSelection {
     return this.completeNewBotSelection(requested ?? this.defaultSelection());
   }
@@ -1428,8 +1986,30 @@ export class Store {
       } else {
         if (at < 0) throw new Error("A setup target no longer exists");
         const previous = nextBots[at];
-        next = { ...previous, ...reshowWhenMoved(previous, operation.fields) };
-        if (operation.fields.modelSelection) next.tasks = this.withDefaultModel(previous, operation.fields.modelSelection);
+        if (previous.projectId) {
+          const fields = operation.fields;
+          const override: InstanceProfileOverride = { ...previous.profileOverride };
+          if (fields.name !== undefined) override.name = fields.name;
+          if (fields.title !== undefined) override.title = fields.title;
+          if (fields.description !== undefined) override.description = fields.description;
+          if (fields.soul !== undefined) { override.soul = fields.soul; override.soulHash = soulHash(fields.soul); override.soulDrift = false; }
+          const modelOverride = fields.modelSelection ?? previous.modelOverride;
+          next = {
+            ...previous,
+            ...(fields.name !== undefined ? { name: fields.name } : {}),
+            ...(fields.title !== undefined ? { title: fields.title } : {}),
+            ...(fields.description !== undefined ? { description: fields.description } : {}),
+            ...(fields.soul !== undefined ? { soul: fields.soul, soulHash: soulHash(fields.soul), soulDrift: false } : {}),
+            ...(modelOverride ? { modelSelection: structuredClone(modelOverride), modelOverride: structuredClone(modelOverride) } : {}),
+            profileOverride: override,
+            ...(fields.modelSelection ? { tasks: this.withDefaultModel(previous, fields.modelSelection) } : {}),
+          };
+          delete next.section;
+          delete next.cwd;
+        } else {
+          next = { ...previous, ...reshowWhenMoved(previous, operation.fields) };
+          if (operation.fields.modelSelection) next.tasks = this.withDefaultModel(previous, operation.fields.modelSelection);
+        }
         nextBots[at] = next;
       }
       if (operation.fields.chiefOfStaff === false) delete next.managedSections;
@@ -1451,7 +2031,7 @@ export class Store {
     this.saveBots(nextBots);
     this.bots = nextBots;
     for (const bot of changed) {
-      try { writeSoulMirror(bot.id, bot.soul ?? ""); } catch (error) {
+      if (!bot.projectId) try { writeSoulMirror(bot.id, bot.soul ?? ""); } catch (error) {
         console.warn(`[bot-folder] could not refresh reviewed setup mirror for ${bot.id}: ${(error as Error).message}`);
       }
       this.emit({ type: "bot", botId: bot.id });
@@ -1479,7 +2059,7 @@ export class Store {
   applyModelDefault(id: string, modelSelection: ModelSelection): BotRecord | null {
     const previous = this.bot(id);
     if (!previous) return null;
-    const next: BotRecord = { ...previous, modelSelection: structuredClone(modelSelection), tasks: this.withDefaultModel(previous, modelSelection) };
+    const next: BotRecord = { ...previous, modelSelection: structuredClone(modelSelection), ...(previous.projectId ? { modelOverride: structuredClone(modelSelection) } : {}), tasks: this.withDefaultModel(previous, modelSelection) };
     this.saveBots(this.bots.map((candidate) => candidate.id === id ? next : candidate));
     this.bots = this.bots.map((candidate) => candidate.id === id ? next : candidate);
     this.emit({ type: "bot", botId: id });
@@ -1503,6 +2083,19 @@ export class Store {
     this.saveBots(nextBots);
     this.bots = nextBots;
     this.legacyActivities.delete(id);
+    if (bot.projectId) {
+      const project = this.projectRecord(bot.projectId);
+      if (project?.chiefInstanceId === id) {
+        delete project.chiefInstanceId;
+        project.updatedAt = Date.now();
+        this.saveProjects();
+      }
+      for (const member of this.projectInstances(bot.projectId)) {
+        this.syncProjectFlags(member, () => {});
+        this.emit({ type: "bot", botId: member.id });
+      }
+      this.emitProject(bot.projectId);
+    }
     const rooms = this.groups.filter((g) => !g.dm && g.memberIds.includes(id));
     for (const g of rooms) {
       g.memberIds = g.memberIds.filter((member) => member !== id);
@@ -1551,6 +2144,33 @@ export class Store {
       patch = { ...patch };
       delete patch.toolScope;
     }
+    if (bot.projectId) {
+      const personaFields: BotPersonaField[] = ["name", "title", "description", "soul", "soulHash", "soulDrift", "color", "mascotExpression", "mascotBody", "avatarUrl", "avatarCrop", "avatarZoom", "avatarFocusX", "avatarFocusY"];
+      const override: InstanceProfileOverride = { ...bot.profileOverride };
+      let touchedOverride = false;
+      for (const field of personaFields) {
+        if (!Object.prototype.hasOwnProperty.call(patch, field)) continue;
+        const value = patch[field];
+        if (value === undefined) delete override[field];
+        else (override as Record<string, unknown>)[field] = structuredClone(value);
+        touchedOverride = true;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, "soul")) {
+        override.soulHash = soulHash(patch.soul ?? "");
+        override.soulDrift = false;
+        patch = { ...patch, soulHash: override.soulHash, soulDrift: false };
+        touchedOverride = true;
+      } else if (Object.prototype.hasOwnProperty.call(patch, "soulHash") || Object.prototype.hasOwnProperty.call(patch, "soulDrift")) {
+        patch = { ...patch };
+        delete patch.soulHash;
+        delete patch.soulDrift;
+      }
+      if (Object.prototype.hasOwnProperty.call(patch, "modelSelection")) {
+        if (patch.modelSelection === undefined) delete bot.modelOverride;
+        else bot.modelOverride = structuredClone(patch.modelSelection);
+      }
+      if (touchedOverride) bot.profileOverride = override;
+    }
     const toAsk = patch.modelSelection ? (bot.tasks ?? []).filter((task) => task.modelSelection === undefined &&
       this.switchNeedsAsk(id, task.threadId, bot.modelSelection, patch.modelSelection!)) : [];
     // Revocations take effect in memory even when the disk write fails.
@@ -1590,6 +2210,7 @@ export class Store {
   patchBotProfile(id: string, patch: BotProfilePatch & Partial<Pick<BotRecord, "cwd" | "lastProfileRequestId">>): BotRecord | null {
     const bot = this.bot(id);
     if (!bot) return null;
+    if (bot.projectId) return this.patchBot(id, patch as Partial<BotRecord>);
     const next = { ...bot, ...patch };
     if (patch.soul !== undefined) {
       next.soulHash = soulHash(patch.soul);
@@ -1940,7 +2561,9 @@ export class Store {
       return null;
     }
     if (task.cwd !== undefined) return task.cwd;
-    const cwd = Object.keys(task.resumeCursors).length === 0 ? (bot.cwd ?? fallbackCwd ?? null) : null;
+    const project = bot.projectId ? this.projectRecord(bot.projectId) : undefined;
+    const defaultCwd = project ? project.cwd : bot.cwd;
+    const cwd = Object.keys(task.resumeCursors).length === 0 ? (defaultCwd ?? fallbackCwd ?? null) : null;
     this.commitBotChange(bot, "the thread's folder", () => { task.cwd = cwd; });
     this.emit({ type: "bot", botId });
     return cwd;
@@ -1960,7 +2583,8 @@ export class Store {
       return cwd;
     }
     if (task.pinnedCwd !== undefined) return task.pinnedCwd;
-    const cwd = group.cwd ?? null;
+    const project = group.projectId ? this.projectRecord(group.projectId) : undefined;
+    const cwd = project ? (project.cwd ?? null) : (group.cwd ?? null);
     this.commitGroupChange(group, "the thread's folder", () => {
       task.pinnedCwd = cwd;
       if (group.threadId === task.threadId) group.pinnedCwd = cwd;
@@ -1970,7 +2594,8 @@ export class Store {
   }
 
   project(botId: string, projectId: string): BotProjectRecord | undefined {
-    return this.bot(botId)?.projects?.find((project) => project.id === projectId);
+    const bot = this.bot(botId);
+    return (bot?.folders ?? bot?.projects)?.find((project) => project.id === projectId);
   }
 
   createProject(botId: string, name: string, emoji?: string | null): BotProjectRecord | null {
@@ -1980,7 +2605,8 @@ export class Store {
       id: newId(), name: name.trim().slice(0, 80),
       ...(emoji == null ? {} : { emoji }),
     };
-    bot.projects = [...(bot.projects ?? []), project];
+    bot.folders = [...(bot.folders ?? bot.projects ?? []), project];
+    bot.projects = bot.folders;
     this.saveBots();
     this.emit({ type: "bot", botId });
     return project;
@@ -1999,14 +2625,15 @@ export class Store {
 
   reorderProjects(botId: string, projectIds: string[]): BotProjectRecord[] | null {
     const bot = this.bot(botId);
-    const projects = bot?.projects ?? [];
+    const projects = bot?.folders ?? bot?.projects ?? [];
     if (!bot || projectIds.length !== projects.length || new Set(projectIds).size !== projects.length) return null;
     const byId = new Map(projects.map((project) => [project.id, project]));
     if (projectIds.some((id) => !byId.has(id))) return null;
-    bot.projects = projectIds.map((id) => byId.get(id)!);
+    bot.folders = projectIds.map((id) => byId.get(id)!);
+    bot.projects = bot.folders;
     this.saveBots();
     this.emit({ type: "bot", botId });
-    return bot.projects;
+    return bot.folders;
   }
 
   /** A stable partial reorder of the fleet (shared/bot-order.ts): the listed bots take, in the order given, the positions
@@ -2026,8 +2653,10 @@ export class Store {
   deleteProject(botId: string, projectId: string): BotRecord | null {
     const bot = this.bot(botId);
     if (!bot || !this.project(botId, projectId)) return null;
-    bot.projects = bot.projects!.filter((project) => project.id !== projectId);
+    bot.folders = (bot.folders ?? bot.projects ?? []).filter((project) => project.id !== projectId);
+    bot.projects = bot.folders;
     for (const task of bot.tasks ?? []) {
+      if (task.folderId === projectId) delete task.folderId;
       if (task.projectId === projectId) delete task.projectId;
     }
     this.saveBots();
@@ -2081,7 +2710,12 @@ export class Store {
     const bot = this.bot(botId);
     const task = this.taskByThread(botId, threadId);
     if (!bot || !task) return null;
-    if (patch.projectId !== undefined && !this.project(botId, patch.projectId)) return null;
+    const requestedFolder = patch.folderId !== undefined ? patch.folderId : patch.projectId;
+    if (requestedFolder !== undefined && requestedFolder !== null && !this.project(botId, requestedFolder)) return null;
+    if (Object.prototype.hasOwnProperty.call(patch, "folderId") || Object.prototype.hasOwnProperty.call(patch, "projectId")) {
+      const folder = requestedFolder ?? undefined;
+      patch = { ...patch, folderId: folder, projectId: folder };
+    }
     const revocation = keptRevocation(threadApproval(task, bot), threadApproval({ ...task, ...patch }, bot), patch);
     this.commitBotChange(bot, "the thread change", () => {
       for (const key of TASK_PATCH_FIELDS) {
@@ -2218,7 +2852,7 @@ export class Store {
       createdAt,
       updatedAt: createdAt,
       ...(cwd !== undefined ? { cwd } : {}),
-      ...(projectId ? { projectId } : {}),
+      ...(projectId ? { folderId: projectId, projectId } : {}),
       ...(openedBy ? { openedBy: structuredClone(openedBy) } : {}),
       resumeCursors: {},
       ...(modelSelection && !sameModelSelection(modelSelection, bot.modelSelection) ? { modelSelection: structuredClone(modelSelection) } : {}),
@@ -2321,7 +2955,7 @@ export class Store {
     return { bot, deleted, missing };
   }
 
-  needsSeed() { return this.bots.length === 0; }
+  needsSeed() { return !this.bots.some((bot) => !bot.projectId); }
 
   /** A new place's first bot is its MimirBot and its Chief; a Team Cloud's (`defaultBot: false`) is the team's Chief only. */
   seedIfEmpty({ defaultBot = true }: { defaultBot?: boolean } = {}) {

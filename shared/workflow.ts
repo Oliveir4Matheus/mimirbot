@@ -627,6 +627,8 @@ const workflowDefinitionObjectSchema = z.object({
   version: z.number().int().min(1),
   name: z.string().trim().min(1).max(80),
   department: z.string().trim().min(1).max(60),
+  /** Set when the Workflow belongs to a project; absent means the free General scope. */
+  projectId: z.string().regex(/^[\w-]{1,128}$/).optional(),
   steps: z.array(workflowStepSchema).min(1).max(WORKFLOW_STEP_MAX),
   /** The trigger track. The reading schema supplies the manual default; a save must name one. */
   triggers: z.array(workflowTriggerSchema).min(1).max(WORKFLOW_TRIGGER_MAX),
@@ -1303,6 +1305,7 @@ export interface WorkflowRun {
   workflowId: string;
   workflowVersion: number;
   department: string;
+  projectId?: string;
   status: WorkflowRunStatus;
   /** 0-based index of the step the engine is on; steps.length when finished. */
   currentStep: number;
@@ -1438,6 +1441,7 @@ export const workflowRunSchema: z.ZodType<WorkflowRun> = z.object({
   workflowId: z.uuid(),
   workflowVersion: z.number().int().min(1),
   department: z.string().trim().min(1).max(60),
+  projectId: z.string().regex(/^[\w-]{1,128}$/).optional(),
   status: z.enum(["queued", "running", "waiting_manual", "waiting_approval", "succeeded", "failed", "cancelled"]),
   currentStep: z.number().int().nonnegative(),
   steps: z.array(workflowRunStepSchema).min(1).max(WORKFLOW_STEP_MAX),

@@ -149,6 +149,12 @@ export class TeamSetupRequestService {
     if (new Set([...(chief.managedSections ?? []), ...request.newTeams]).size > 100) throw new TeamSetupError("A Chief may coordinate at most 100 additional teams", 409);
     for (const name of request.newTeams) if (existingTeams.has(name)) throw new TeamSetupError(`Team ${JSON.stringify(name)} now exists. Review a new proposal.`, 409);
     const allowed = (name?: string) => request.newTeams.includes(section(name)) || this.options.canAccessTeam(chief, name);
+    const targetInScope = (target: BotRecord) => {
+      if (chief.projectId || target.projectId) {
+        return Boolean(chief.projectId && target.projectId === chief.projectId && target.archivedAt === undefined && !target.projectArchived);
+      }
+      return this.options.canAccessTeam(chief, target.section);
+    };
     const targets = new Set<string>();
     const projected = this.options.store.bots.map((bot) => ({ id: bot.id, name: bot.name, section: section(bot.section), chiefOfStaff: bot.chiefOfStaff, hidden: bot.hidden, createdBy: bot.createdBy, reportsTo: bot.reportsTo }));
     for (const operation of request.operations) {
@@ -159,7 +165,7 @@ export class TeamSetupRequestService {
         if (target) throw new TeamSetupError("A proposed bot already exists. Review a new proposal.", 409);
         if (!operation.fields.name?.trim() || !operation.fields.title?.trim() || !operation.fields.soul?.trim() || !operation.fields.modelSelection) throw new TeamSetupError("Each new bot needs a name, title, soul instructions, and exact model selection");
       } else {
-        if (!target || target.hidden || !this.options.canAccessTeam(chief, target.section) || (target.id !== chief.id && Array.isArray(chief.peers) && !chief.peers.includes(target.id))) throw new TeamSetupError("A target bot is outside this Chief's authorized team and peer scope", 403);
+        if (!target || target.hidden || !targetInScope(target) || (target.id !== chief.id && Array.isArray(chief.peers) && !chief.peers.includes(target.id))) throw new TeamSetupError("A target bot is outside this Chief's authorized team and peer scope", 403);
         if (teamSetupRevision(target, operation.fields) !== operation.expectedRevision) throw new TeamSetupError(`@${target.name} changed. This setup was cancelled; review a new proposal.`, 409);
         const sourceThreadId = immediate && target.id === chief.id ? request.threadId : undefined;
         if (this.options.targetBusy(target.id, sourceThreadId) && (confirming || target.id !== chief.id)) throw new TeamSetupError(`Stop @${target.name}'s work before changing its setup`, 409);
@@ -184,8 +190,9 @@ export class TeamSetupRequestService {
     }
     if (request.deletion) {
       const target = this.options.store.bot(request.deletion.botId);
-      if (!target || target.hidden || target.id === chief.id || !this.options.canAccessTeam(chief, target.section) || (Array.isArray(chief.peers) && !chief.peers.includes(target.id))) throw new TeamSetupError("This deletion target is no longer an authorized teammate", 403);
+      if (!target || target.hidden || target.id === chief.id || !targetInScope(target) || (Array.isArray(chief.peers) && !chief.peers.includes(target.id))) throw new TeamSetupError("This deletion target is no longer an authorized teammate", 403);
       if (target.defaultBot) throw new TeamSetupError(defaultBotRefusal(target.name), 409);
+      if (this.options.store.bots.some((bot) => bot.sourceBotId === target.id && bot.projectId)) throw new TeamSetupError("That bot participates in projects; the person must choose whether to delete only the original or all of its project bots", 409);
       if (teamSetupRevision(target) !== request.deletion.expectedRevision || this.options.targetBusy(target.id)) throw new TeamSetupError("The deletion target changed or is working. Review a new deletion proposal.", 409);
     }
   }
@@ -212,7 +219,7 @@ export class TeamSetupRequestService {
         if (operation.action === "create") throw new TeamSetupError("soulAppend only adds to an existing bot's instructions; give a new bot its full soul");
         if (requested.soul !== undefined) throw new TeamSetupError("Use either soul or soulAppend for a bot, not both");
         // A bot this Chief may not change is never read here; validate() refuses it.
-        if (target && !target.hidden && this.options.canAccessTeam(chief, target.section)) {
+        if (target && !target.hidden && (target.projectId ? chief.projectId === target.projectId && target.archivedAt === undefined && !target.projectArchived : !chief.projectId && this.options.canAccessTeam(chief, target.section))) {
           // Re-saving runs the whole text through redaction; never let an added rule rewrite what the bot already had.
           const current = target.soul ?? "";
           if (redactSecretsInText(current) !== current) throw new TeamSetupError(`@${target.name}'s instructions hold credential-like text; change them with a full soul instead`);

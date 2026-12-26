@@ -110,6 +110,7 @@ export function restorePaths(source: string, destination: string) {
     fields: (value: unknown) => fields(value, false),
     /** Bots, rooms, routines and settings: a working folder left on another kind of computer is cleared and noted. */
     definitions: (value: unknown, bot?: string) => fields(value, true, bot),
+    noteLeftBehind: (path: string, bot?: string) => { leave(path); if (bot !== undefined) bots.add(bot); },
     text,
     message,
     leftBehind: (): WorkspaceLeftBehind | null => left.size || bots.size ? { bots: bots.size, paths: [...left.values()] } : null,

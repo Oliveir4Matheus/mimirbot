@@ -26,7 +26,7 @@ export type MessagePage = { messages: Array<Message | Record<string, unknown>>; 
 export interface ThreadRouteDeps {
   store: Pick<Store,
     | "activeLeaf" | "activePath" | "bot" | "botByThread" | "bots" | "groupByThread" | "groupTaskByThread" | "groups" | "messagesFor"
-    | "onChange" | "sections" | "taskByThread" | "tasks">;
+    | "onChange" | "sections" | "taskByThread" | "tasks" | "projects">;
   coordinator: Pick<Coordinator, "job">;
   groupThreadIsWorking(groupId: string, threadId: string): boolean;
   /** What people's lines are called in this conversation (replies.ts PersonName). */
@@ -78,9 +78,16 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
       const limit = pageSize(url.searchParams.get("messages"));
       if (limit === null) return json(res, 400, { error: "messages must be a non-negative whole number" });
       // tasks stays explicit: clients expect [] where wireBot() would omit the key.
-      const shownBots = store.bots.filter((bot) => visible.bot(bot.id));
+      const shownBots = store.bots.filter((bot) => !bot.projectId && visible.bot(bot.id));
       const queued = publicBotQueuedMessages();
+      const shownInstances = store.bots.filter((bot) => bot.projectId && visible.bot(bot.id));
       return json(res, 200, {
+        projects: store.projects,
+        instances: shownInstances.map((bot) => {
+          const wired = wireBot(bot);
+          const shown = memberBot({ ...wired, tasks: wired.tasks ?? [] }, visible);
+          return { ...shown, ...(typeof shown.threadId === "string" ? messagePage(shown.threadId, limit) : { messages: [], hasMore: false, activeLeafId: null }) };
+        }),
         bots: shownBots.map((bot) => {
           const wired = wireBot(bot);
           // Narrowed first: on a Team Cloud the selected conversation may be someone else's, and its words never go out.

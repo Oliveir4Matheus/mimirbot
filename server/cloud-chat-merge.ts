@@ -14,7 +14,7 @@ import { restorePaths } from "./workspace-backup-paths.ts";
 
 export interface ThreadRows { rows: Message[]; leaf: string | null }
 export interface ChatsSide {
-  bots: ReadonlyArray<Pick<BotRecord, "id" | "threadId" | "tasks" | "projects">>;
+  bots: ReadonlyArray<Pick<BotRecord, "id" | "threadId" | "tasks" | "projects"> & { folders?: BotRecord["folders"]; projectId?: string; sourceBotId?: string }>;
   groups: ReadonlyArray<Pick<GroupRecord, "id" | "threadId" | "tasks" | "dm">>;
   thread(threadId: string): ThreadRows;
 }
@@ -116,8 +116,9 @@ function carriedTask(task: TaskRecord | GroupTaskRecord, owner: Owner, rows: rea
   const order = newest(rows.filter(movesThreadToTop).map((row) => row.turnCompletedAt ?? row.at));
   const stamps = { updatedAt: Math.max(task.createdAt, newest(rows.map((row) => row.at))), ...(Number.isFinite(order) ? { lastThreadOrderAt: order } : {}) };
   if (owner.kind === "group") return { ...kept, ...stamps } as unknown as GroupTaskRecord;
+  const folderId = "folderId" in task && typeof task.folderId === "string" && projects?.some((project) => project.id === task.folderId) ? { folderId: task.folderId } : {};
   const projectId = "projectId" in task && task.projectId && projects?.some((project) => project.id === task.projectId) ? { projectId: task.projectId } : {};
-  return { ...kept, ...projectId, ...stamps, resumeCursors: {}, unread: false } as unknown as TaskRecord;
+  return { ...kept, ...projectId, ...folderId, ...stamps, resumeCursors: {}, unread: false } as unknown as TaskRecord;
 }
 
 /**
@@ -146,7 +147,7 @@ export function planChatMerge(from: ChatsSide, to: ChatsSide, syncedAt = Number.
   }
   for (const { owner, threadId, task, rows } of fresh) {
     if (rows.rows.some((row) => row.at <= synced)) { plan.deleted++; continue; }
-    const projects = owner.kind === "bot" ? to.bots.find((bot) => bot.id === owner.id)?.projects : undefined;
+    const projects = owner.kind === "bot" ? (() => { const bot = to.bots.find((candidate) => candidate.id === owner.id); return bot?.folders ?? bot?.projects; })() : undefined;
     plan.threads.push({ owner, threadId, task: carriedTask(task, owner, rows.rows, projects), added: rows.rows, relinked: [], leaf: rows.leaf });
     plan.conversations++;
   }

@@ -16,10 +16,19 @@ export type RoomTalksVerdict =
   | { ok: false; problem: "setup" };
 
 export function createRoomAccess({ store }: RoomAccessDeps) {
+  function inRoomScope(member: BotRecord, group: GroupRecord): boolean {
+    if (!group.projectId) return true;
+    return member.projectId === group.projectId && member.archivedAt === undefined && !member.projectArchived;
+  }
+  function roomCompatible(speaker: BotRecord, member: BotRecord, group: GroupRecord): boolean {
+    if (group.projectId) return speaker.projectId === group.projectId && inRoomScope(speaker, group) && inRoomScope(member, group);
+    return canAccessTeam(speaker, member.section) || coordinatorSupervises(member, speaker);
+  }
   function roomRootProblem(node: Pick<HandoffView, "groupId" | "threadId" | "botId">): string | undefined {
     const group = node.groupId ? store.group(node.groupId) : undefined;
     const bot = store.bot(node.botId);
     if (!bot || bot.hidden) return "The addressed agent no longer exists";
+    if (group && !inRoomScope(bot, group)) return "The addressed agent is not an active member of this project room";
     if (!group || !(group.dm ? group.threadId === node.threadId : store.groupTaskByThread(group.id, node.threadId))) return "Destination room task no longer exists";
     if (!group.memberIds.includes(bot.id)) return "The addressed agent is no longer a member of this room";
     return undefined;
@@ -38,7 +47,7 @@ export function createRoomAccess({ store }: RoomAccessDeps) {
     // Every reader matters: the sender's grant never gives a specialist another team's transcript.
     const outsideSection = (room: GroupRecord, speaker: BotRecord) => room.memberIds.some(id => {
       const member = store.bot(id);
-      return member && !canAccessTeam(speaker, member.section) && !coordinatorSupervises(member, speaker);
+      return member && !roomCompatible(speaker, member, room);
     });
     if (group && outsideSection(group, bot)) return "Destination room includes a member outside the agent's section";
     if (group && roomSetupPending(group)) return "Destination room setup is unfinished";
@@ -48,7 +57,8 @@ export function createRoomAccess({ store }: RoomAccessDeps) {
       if (!from || from.hidden || (parent.groupId ? !source || !source.memberIds.includes(from.id) || !store.groupTaskByThread(source.id, parent.threadId) : !store.taskByThread(from.id, parent.threadId))) return "Source membership or task was removed";
       // Supervision alone never grants a direct chat or another room's access.
       const sharedSupervisor = source && group && source.id === group.id && parent.threadId === node.threadId && coordinatorSupervises(bot, from);
-      if ((!canAccessTeam(from, bot.section) && !sharedSupervisor) || (source && outsideSection(source, from))) return "Room work cannot cross the sender's section boundary";
+      const sameProject = Boolean(source?.projectId && from.projectId === source.projectId && bot.projectId === source.projectId);
+      if ((!sameProject && !canAccessTeam(from, bot.section) && !sharedSupervisor) || (source && outsideSection(source, from))) return "Room work cannot cross the sender's section boundary";
       if (source && group && source.id === group.id && parent.threadId !== node.threadId) return "Same-room work must stay in the originating conversation";
       if (!peerAllowed(from, bot)) return "The recipient is not an allowed peer of the sender";
     }
@@ -63,9 +73,10 @@ export function createRoomAccess({ store }: RoomAccessDeps) {
   function roomTalks(bot: BotRecord, group: GroupRecord): RoomTalksVerdict {
     if (group.dm) return { ok: false, problem: "dm" };
     if (!group.memberIds.includes(bot.id)) return { ok: false, problem: "not-member" };
+    if (!inRoomScope(bot, group)) return { ok: false, problem: "not-member" };
     const outsider = group.memberIds
       .map((id) => store.bot(id))
-      .find((member) => member && !canAccessTeam(bot, member.section) && !coordinatorSupervises(member, bot));
+      .find((member) => member && !roomCompatible(bot, member, group));
     if (outsider) return { ok: false, problem: "outsider", name: outsider.name };
     if (roomSetupPending(group)) return { ok: false, problem: "setup" };
     return { ok: true };

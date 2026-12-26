@@ -132,7 +132,7 @@ const sentRoom = (room: GroupRecord) => ({ ...pick(room, ["defaultResponder", "s
 
 /** A conversation's own settings a move carries: its model, approval, snooze and project; a room conversation's time
  * limit and its room's audience floor. Custom approval never leaves the computer that granted it. */
-const BOT_SETTINGS = ["modelSelection", "approvalMode", "autoApprove", "snoozedUntil", "projectId"] as const;
+const BOT_SETTINGS = ["modelSelection", "approvalMode", "autoApprove", "snoozedUntil", "projectId", "folderId"] as const;
 export function conversationSettings(store: Pick<ChatStore, "bot" | "group">, head: Pick<ChatHead, "bot" | "room" | "threadId">): Record<string, unknown> {
   if (head.bot) {
     const bot = store.bot(head.bot);
@@ -166,6 +166,7 @@ const settingsSchema = z.object({
     autoApprove: z.boolean().optional(),
     snoozedUntil: z.number().finite().min(0).optional(),
     projectId: z.string().max(128).optional(),
+    folderId: z.string().max(128).optional(),
     turnTimeoutMinutes: z.number().int().min(1).max(24 * 60).optional(),
     audienceFloor: z.unknown().optional(),
   }) })).max(500),
@@ -190,6 +191,7 @@ export function adoptConversationSettings(store: CloudSendChatsDeps["store"], co
       }
       if (task.snoozedUntil === undefined && settings.snoozedUntil !== undefined) patch.snoozedUntil = settings.snoozedUntil;
       if (task.projectId === undefined && settings.projectId && bot.projects?.some((project) => project.id === settings.projectId)) patch.projectId = settings.projectId;
+      if (task.folderId === undefined && settings.folderId && bot.projects?.some((project) => project.id === settings.folderId)) patch.folderId = settings.folderId;
       if (Object.keys(patch).length && store.patchTask(bot.id, threadId, patch)) changed++;
       continue;
     }

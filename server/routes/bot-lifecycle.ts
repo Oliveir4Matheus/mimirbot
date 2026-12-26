@@ -4,7 +4,7 @@ import type { BotRecord, GroupRecord, Store } from "../store.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
 export interface BotLifecycleRouteDeps {
-  store: Pick<Store, "bots">;
+  store: Pick<Store, "bots" | "bot" | "materializeInstancesForOriginal" | "deleteInstancesForOriginal">;
   routines(): RoutineManager | null;
   interruptAllDirectThreads(botId: string): Promise<void>;
   cancelDirectTurnDispatch(botId: string, expectedThreadId?: string): unknown;
@@ -14,6 +14,8 @@ export interface BotLifecycleRouteDeps {
   runningTurnInstance(bot: BotRecord | null | undefined, threadId: string): ReturnType<ProviderRegistry["get"]>;
   closeOpenApprovals(threadId: string): void;
   deleteBotWithLifecycle(botId: string): Promise<{ status: number; body: unknown }>;
+  /** Background managers follow deleted instances' identity. */
+  onInstanceRemoved?(botId: string): void;
 }
 
 export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHandler {
@@ -21,7 +23,7 @@ export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHand
     store, interruptAllDirectThreads, cancelDirectTurnDispatch, revokeInternalCapabilitiesForThread, activeGroupTurnForBot,
     cancelGroupTurnOperations, runningTurnInstance, closeOpenApprovals, deleteBotWithLifecycle,
   } = deps;
-  return async ({ req, res, path, method, json }) => {
+  return async ({ req, res, url, path, method, json, readBody }) => {
     let m: RegExpMatchArray | null = null;
     const routines = deps.routines();
     if (method === "POST" && path === "/api/local-computer/interrupt") {
@@ -54,7 +56,35 @@ export function createBotLifecycleRoutes(deps: BotLifecycleRouteDeps): RouteHand
     }
     m = path.match(/^\/api\/bots\/([\w-]+)$/);
     if (m && method === "DELETE") {
-      const result = await deleteBotWithLifecycle(m[1]);
+      const target = store.bot(m[1]!);
+      if (!target) return json(res, 404, { error: "no such bot" });
+      const instances = store.bots.filter((bot) => bot.sourceBotId === target.id && bot.projectId);
+      let body: { instances?: unknown; deleteInstances?: unknown; keepInstances?: unknown } | null | undefined;
+      if (Number(req.headers["content-length"] ?? 0) > 0) {
+        try { body = await readBody(req) as typeof body; } catch { body = null; }
+      }
+      const requested = url.searchParams.get("instances") ?? body?.instances
+        ?? (body?.keepInstances === true ? "only" : body?.deleteInstances === true ? "all" : undefined);
+      if (requested !== undefined && requested !== "only" && requested !== "all") {
+        return json(res, 400, { error: "instances must be only or all" });
+      }
+      if (instances.length && requested === undefined) {
+        return json(res, 409, {
+          error: "This bot is a member of projects. Choose whether to delete all of its instances or only the original bot (instances keep a snapshot of its identity).",
+          code: "original-instances-choice",
+          instances: instances.map((bot) => ({ id: bot.id, projectId: bot.projectId, archivedAt: bot.archivedAt })),
+        });
+      }
+      if (requested === "all" && instances.length && instances.some((bot) => bot.busy)) {
+        return json(res, 409, { error: "Stop this bot's project instances before deleting them" });
+      }
+      if (requested === "only" && instances.length) store.materializeInstancesForOriginal(target.id);
+      if (requested === "all" && instances.length) {
+        const ids = instances.map((bot) => bot.id);
+        store.deleteInstancesForOriginal(target.id);
+        for (const id of ids) deps.onInstanceRemoved?.(id);
+      }
+      const result = await deleteBotWithLifecycle(target.id);
       return json(res, result.status, result.body);
     }
     return PASS;

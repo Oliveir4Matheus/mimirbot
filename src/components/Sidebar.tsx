@@ -118,6 +118,7 @@ import { PhoneHero } from "./SidebarPhoneHero";
 import { SidebarProfileMenu } from "./SidebarProfileMenu";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
 import { GlassBar, GlassScrollFrame, GlassScroller } from "./GlassScrollFrame";
+import { WorkspaceViewTabs } from "./projects/WorkspaceViewTabs";
 import { DesktopWorkspaceSwitcher } from "./DesktopWorkspaceSwitcher";
 import { MimirWorkspaceButton } from "@/mimir/MimirTopBar";
 import { useCloudOwner } from "./CloudOwner";
@@ -1285,7 +1286,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
   const q = query.trim().toLowerCase();
 
   const matchingBots = state.bots
-    .filter((b) => !b.hidden)
+    .filter((b) => !b.hidden && !b.projectId)
     .filter(
       (b) =>
         !q ||
@@ -1295,7 +1296,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
         b.tasks?.some((task) => !task.routineRunId && task.title.toLowerCase().includes(q)) ||
         b.projects?.some((folder) => folder.name.toLowerCase().includes(q)),
     );
-  const visibleGroups = state.groups.filter((g) => !q || g.name.toLowerCase().includes(q) || g.tasks?.some((task) => task.title.toLowerCase().includes(q)));
+  const visibleGroups = state.groups.filter((g) => !g.projectId && (!q || g.name.toLowerCase().includes(q) || g.tasks?.some((task) => task.title.toLowerCase().includes(q))));
   const {
     unsectionedChief,
     pinnedBots,
@@ -1393,9 +1394,11 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
     if (from && over) reorderSections(from, placeSection(sectionIds, from, over.id, over.place));
     resetSectionDrag();
   };
-  const archivedBots = state.bots.filter((bot) => bot.hidden && !bot.movedTo);
-  const attention = crossBotAttentionThreads(state.bots, state.pendingQueued, undefined, state.groups);
-  const pinnedThreads = crossBotPinnedThreads(state.bots, state.groups, state.pendingQueued);
+  const originalBots = state.bots.filter((bot) => !bot.projectId);
+  const archivedBots = originalBots.filter((bot) => bot.hidden && !bot.movedTo);
+  const originalGroups = state.groups.filter((group) => !group.projectId);
+  const attention = crossBotAttentionThreads(originalBots, state.pendingQueued, undefined, originalGroups);
+  const pinnedThreads = crossBotPinnedThreads(originalBots, originalGroups, state.pendingQueued);
   const pendingBotUndo = teamFeedback?.restoreBot;
   const botRow = (bot: Bot) => botRowProps(state, dispatch, bot, { density, quiet: quietRows, query: q, onMenu: setMenu });
   const plusControl = (
@@ -1679,6 +1682,7 @@ export function Sidebar({ open, onClose, collapseToIcons = false }: {
       {!advanced && !collapseToIcons && <SidebarEdgeToggle collapsed={rail} onToggle={toggleCollapsed} style={windowNoDragStyle} anchorRef={sidebarRef} />}
 
       <GlassScroller className={rail ? "[scrollbar-gutter:stable_both-edges]" : "px-[9px]"}>
+        {density !== "icons" && !phone && <div className="px-3 pb-2 pt-1"><WorkspaceViewTabs active={state.activeView === "chat" ? "bots" : undefined} /></div>}
         <div className={cn("flex flex-col gap-[2px]", !advanced && "pt-2")}>
           {matchingBots.length === 0 && visibleGroups.length === 0 && q && q.length < MIN_QUERY && (
             <div className="px-3 py-6 text-center text-[13px] text-ink-secondary">{t("sidebar.noMatch", { query })}</div>

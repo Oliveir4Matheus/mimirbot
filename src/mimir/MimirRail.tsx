@@ -110,6 +110,8 @@ function Glyph({ children, strokeWidth = 1.65 }: { children: ReactNode; strokeWi
 
 const ICONS = {
   bots: <Glyph><rect x="4" y="7" width="16" height="13" rx="2.7" /><path d="M12 7V3H9M1.7 12.3H4M20 12.3h2.3" /><path d="M9 12.5v2M15 12.5v2" strokeWidth={2.6} /></Glyph>,
+  projects: <Glyph><path d="M3 7.5V6a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" /><path d="M3 10h18M9 14h6" /></Glyph>,
+  conversations: <Glyph><path d="M4 5.5h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-4.5 3v-3H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" /><path d="M7.5 10h9M7.5 13.5h5.5" /></Glyph>,
   automations: <Glyph><rect x="3" y="3.5" width="8.5" height="8.5" rx="2" /><rect x="13" y="13" width="8.5" height="8.5" rx="2" /><path d="M7.25 12v3.2a2 2 0 0 0 2 2H13" /></Glyph>,
   schedule: <Glyph><path d="M4 8V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3M8 1.7v4M16 1.7v4M4 8h16M4 9v10a2 2 0 0 0 2 2h5" /><circle cx="16.5" cy="16.5" r="5" /><path d="M16.5 13.7v3l2 1.1" /></Glyph>,
   logs: <Glyph><path d="m3 6 2.1 2.1L8.4 4.8M11.5 6.5H21M3 16l2.1 2.1 3.3-3.3M11.5 16.5H21" /><path d="M11.5 11.5H21" opacity=".75" /></Glyph>,
@@ -195,6 +197,8 @@ export function MimirRail() {
 
       <div className="flex w-full flex-col items-center gap-1.5">
         <RailButton label={t("sidebar.section.bots")} active={state.activeView === "chat" && !overlay} onClick={() => pick({ type: "showChat" })}>{ICONS.bots}</RailButton>
+        <RailButton label={t("projects.title")} active={state.activeView === "projects" && !overlay} onClick={() => pick({ type: "showProjects" })}>{ICONS.projects}</RailButton>
+        <RailButton label={t("conversations.title")} active={state.activeView === "conversations" && !overlay} onClick={() => pick({ type: "showConversations" })}>{ICONS.conversations}</RailButton>
         <RailButton
           label={t("sidebar.nav.automations")}
           active={routines && focus.view !== "calendar" && focus.section !== "logs"}

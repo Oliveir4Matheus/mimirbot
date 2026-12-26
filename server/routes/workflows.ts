@@ -60,7 +60,8 @@ const INTERNAL = "/api/internal/workflows";
 export interface WorkflowRoutesDeps {
   store: WorkflowStore;
   engine: WorkflowEngine;
-  bot(id: string): { id: string; name: string; section?: string } | undefined;
+  bot(id: string): { id: string; name: string; section?: string; projectId?: string; archivedAt?: number; projectArchived?: boolean } | undefined;
+  project?(id: string): { id: string; builtin?: true; archivedAt?: number } | undefined;
   skillOptions?(botId: string): WorkflowSkillOptions | undefined;
   /** Draft proposals: their modules are prepared too, so a Workflow can be tested before it is created. */
   draftDefinitions?(): readonly WorkflowDefinition[];
@@ -128,6 +129,34 @@ function artifactQuery(url: URL): ArtifactQuery {
 
 const sameDepartment = (left: string, right: string): boolean => left.trim().toLowerCase() === right.trim().toLowerCase();
 
+type WorkflowScopeBot = { id: string; name?: string; section?: string; projectId?: string; archivedAt?: number; projectArchived?: boolean };
+
+/** A project Workflow uses only active instances of that project; a free Workflow uses only original bots. */
+const workflowFitsBot = (definition: { projectId?: string; department: string }, bot: WorkflowScopeBot | undefined): boolean =>
+  definition.projectId
+    ? Boolean(bot && bot.projectId === definition.projectId && bot.archivedAt === undefined && !bot.projectArchived)
+    : Boolean(bot && !bot.projectId && sameDepartment(definition.department, bot.section?.trim() || "General"));
+
+const definitionStepScopeProblem = (definition: { projectId?: string; steps: readonly WorkflowStep[] }, deps: Pick<WorkflowRoutesDeps, "bot" | "project">): string | undefined => {
+  if (definition.projectId) {
+    const project = deps.project?.(definition.projectId);
+    if (deps.project && (!project || project.builtin)) return `project ${JSON.stringify(definition.projectId)} does not accept project Workflows`;
+    if (project?.archivedAt !== undefined) return `project ${JSON.stringify(definition.projectId)} is archived`;
+  }
+  for (const step of workflowAllSteps({ steps: definition.steps })) {
+    if (!isBotStep(step)) continue;
+    const target = deps.bot(step.botId);
+    if (!target) return `step ${JSON.stringify(step.name)}: bot ${JSON.stringify(step.botId)} no longer exists`;
+    if (definition.projectId) {
+      if (target.projectId !== definition.projectId) return `step ${JSON.stringify(step.name)}: bot ${JSON.stringify(step.botId)} is not a member of this project`;
+      if (target.archivedAt !== undefined || target.projectArchived) return `step ${JSON.stringify(step.name)}: bot ${JSON.stringify(step.botId)} is archived`;
+    } else if (target.projectId) {
+      return `step ${JSON.stringify(step.name)}: a free Workflow can only use original bots, not project bot ${JSON.stringify(step.botId)}`;
+    }
+  }
+  return undefined;
+};
+
 const departmentOf = (deps: WorkflowRoutesDeps, botId: string): string => deps.bot(botId)?.section?.trim() || "General";
 
 const missingStepSkill = (steps: readonly WorkflowStep[], deps: WorkflowRoutesDeps): string | undefined => {
@@ -180,6 +209,8 @@ export function createWorkflowRoutes(deps: WorkflowRoutesDeps): RouteHandler {
       updatedAt: typeof definition.updatedAt === "number" ? definition.updatedAt : 0,
     });
     if (candidate.success) {
+      const scopeProblem = definitionStepScopeProblem(candidate.data, deps);
+      if (scopeProblem) return void json(res, 400, authoringRefusal([{ path: "steps", message: scopeProblem }]));
       const missing = missingStepSkill(candidate.data.steps, deps);
       if (missing) return void json(res, 400, authoringRefusal([{ path: "steps", message: missing }]));
       const existing = id === undefined ? undefined : deps.store.workflow(id);
@@ -577,7 +608,10 @@ export function createWorkflowInternalRoutes(deps: WorkflowRoutesDeps) {
     const department = departmentOf(deps, ctx.botId);
 
     if (parts.length === 0 && ctx.method === "GET") {
-      return void json(res, 200, { workflows: deps.store.workflows().filter((definition) => sameDepartment(definition.department, department)) });
+      const bot = deps.bot(ctx.botId);
+      return void json(res, 200, { workflows: deps.store.workflows().filter((definition) => bot?.projectId
+        ? definition.projectId === bot.projectId && bot.archivedAt === undefined && !bot.projectArchived
+        : !definition.projectId && sameDepartment(definition.department, department)) });
     }
 
     if (parts[0] === "runs") {
@@ -585,7 +619,8 @@ export function createWorkflowInternalRoutes(deps: WorkflowRoutesDeps) {
       if (!runId) return void json(res, 400, { error: "give a run id" });
       const run = deps.store.readRun(runId);
       if (!run) return void json(res, 404, { error: "no such run" });
-      if (!sameDepartment(run.department, department)) return void json(res, 403, { error: "that run belongs to another department" });
+      const bot = deps.bot(ctx.botId);
+      if (!workflowFitsBot(run, bot)) return void json(res, 403, { error: "that run belongs to another project or scope" });
       if (parts.length === 2 && ctx.method === "GET") {
         const definition = deps.store.workflow(run.workflowId, run.workflowVersion);
         return void json(res, 200, {
@@ -612,7 +647,10 @@ export function createWorkflowInternalRoutes(deps: WorkflowRoutesDeps) {
       if (!isWorkflowId(id)) return void json(res, 400, { error: "the Workflow id must be a uuid" });
       const definition = deps.store.workflow(id);
       if (!definition) return void json(res, 404, { error: "no such workflow" });
-      if (!sameDepartment(definition.department, department)) return void json(res, 403, { error: "that Workflow belongs to another department" });
+      const bot = deps.bot(ctx.botId);
+      if (!workflowFitsBot(definition, bot)) return void json(res, 403, { error: "that Workflow belongs to another project or scope" });
+      const stepProblem = definitionStepScopeProblem(definition, deps);
+      if (stepProblem) return void json(res, 409, { error: stepProblem });
       const body = await ctx.readBody();
       const version = isRecord(body) && Number.isSafeInteger(body.version) ? Number(body.version) : undefined;
       const inputs = isRecord(body) && isRecord(body.inputs) ? body.inputs : undefined;

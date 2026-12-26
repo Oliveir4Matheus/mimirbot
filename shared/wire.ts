@@ -31,7 +31,9 @@ import type { WorkflowProposalCardData } from "./workflow-proposal.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { PublishedPageCard } from "./published-page.ts";
 import type { LiveCallRecord, LiveCallState } from "./live-call-wire.ts";
+import type { BotFolder, Project } from "./projects.ts";
 export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveEndReason, LiveKeySource, LiveSettings } from "./live-call-wire.ts";
+export type { BotFolder, Project, ProjectMembership } from "./projects.ts";
 
 /** Reasoning-effort levels, ascending: a union of what any engine accepts;
  * each driver declares the subset its CLI will take. */
@@ -138,7 +140,9 @@ export interface WireTask {
   /** The first message already drove a title attempt for this thread, so a
    * later one does not rename a thread the person may have retitled. */
   titleFromFirstMessage?: true;
-  /** Organizational grouping only; never a directory or provider context. */
+  /** The visual folder this conversation is filed under inside its owner. */
+  folderId?: string;
+  /** Deprecated alias of `folderId`, kept for older clients during migration. */
   projectId?: string;
   /** Detached routine execution, reachable through its visible results card. */
   routineRunId?: string;
@@ -272,7 +276,16 @@ export interface WireBot extends DefaultBotFields {
   mainThreadId?: string;
   /** newest first */
   tasks?: WireTask[];
+  /** Visual folders inside this bot or project instance; distinct from projects. */
+  folders?: BotFolder[];
+  /** Deprecated alias of `folders`, kept for older clients during migration. */
   projects?: BotProject[];
+  /** On a project instance: the project it executes in. Absent on original bots. */
+  projectId?: string;
+  /** On a project instance: the original bot whose live identity it inherits, until materialized. */
+  sourceBotId?: string;
+  /** Set while this project instance is archived. */
+  archivedAt?: number;
   name: string;
   title: string;
   description: string;
@@ -858,6 +871,8 @@ export interface WireGroup {
   pinnedMessageId?: string;
   /** sidebar section heading this room is filed under. */
   section?: string;
+  /** On a project room: the project that owns it and its active member instances. */
+  projectId?: string;
   /** New user-created rooms start with setup pending. */
   setupCompletedAt?: number | null;
   setupSkippedAt?: number | null;
@@ -944,6 +959,8 @@ export type ServerFrame =
   | { kind: "thread"; threadId: string; activeLeafId: string }
   | { kind: "bot"; bot: WireBot }
   | { kind: "group"; group: WireGroup }
+  | { kind: "project"; project: Project }
+  | { kind: "project.deleted"; projectId: string }
   | { kind: "notify"; notification: NotificationLogEntry }
   | { kind: "notifications.read"; threadId: string; ids: string[] }
   | { kind: "group.deleted"; groupId: string }

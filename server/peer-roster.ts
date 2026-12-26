@@ -12,6 +12,12 @@ export interface RosterMember extends Pick<DefaultBotFields, "defaultBot"> {
   section?: string;
   chiefOfStaff?: boolean;
   managedSections?: string[];
+  /** On a project instance: the project it belongs to. Absent on original bots. */
+  projectId?: string;
+  sourceBotId?: string;
+  archivedAt?: number;
+  projectArchived?: boolean;
+  projectChief?: boolean;
   createdBy?: string;
   reportsTo?: string;
   /** Unset: every visible bot in the section; a list narrows to those ids; [] cuts the bot off from peers. */
@@ -43,9 +49,16 @@ export function canAccessTeam(
 const ownedChief = (bot: Pick<RosterMember, "chiefOfStaff" | "createdBy" | "reportsTo">): string | null => bot.chiefOfStaff ? botOwner(bot) : null;
 
 /** Whether `from` may work with `target`. A Chief someone owns works only with the bots that person owns, in any
- * department, and only those bots reach it; everything else follows the department rule. */
+ * department, and only those bots reach it; everything else follows the department rule. Project instances never
+ * cross their project boundary and never reach originals or other projects. */
 export function inScope(from: RosterMember, target: RosterMember): boolean {
   if (openTeams()) return true;
+  if (from.projectId !== undefined || target.projectId !== undefined) {
+    if (!from.projectId || !target.projectId || from.projectId !== target.projectId) return false;
+    if (from.archivedAt !== undefined || from.projectArchived) return false;
+    if (target.archivedAt !== undefined || target.projectArchived) return false;
+    return true;
+  }
   const chiefOf = ownedChief(from);
   if (chiefOf) return botOwner(target) === chiefOf;
   const targetChiefOf = ownedChief(target);
@@ -109,7 +122,9 @@ export const peerAllowed = (
 };
 
 export function canReachPeer(from: RosterMember, target: RosterMember): boolean {
-  return from.id !== target.id && !target.hidden && inScope(from, target) && peerAllowed(from, target);
+  if (from.id === target.id || target.hidden || target.archivedAt !== undefined || target.projectArchived) return false;
+  if (from.archivedAt !== undefined || from.projectArchived) return false;
+  return inScope(from, target) && peerAllowed(from, target);
 }
 
 /** What a bot is told about its team can never be wider than what the comms endpoints allow. */
