@@ -48,6 +48,23 @@ describe("projects and bot instances", () => {
     rmSync(DATA_DIR, { recursive: true, force: true });
   });
 
+  it("reactivates an archived project when a bot is added to it", () => {
+    const store = new Store(selection);
+    const dir = tempDir("project-revive");
+    const original = store.createBot({ name: "Solo", title: "Solo", soul: "Solo soul" }, { seedMessages: false });
+    const project = store.createWorkspaceProject({ name: "Solo", cwd: dir })!;
+    const first = store.addBotToProject(project.id, original.id);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(store.removeBotFromProject(project.id, first.instance.id).ok).toBe(true);
+    expect(store.projectRecord(project.id)?.archivedAt).toBeDefined();
+    const second = store.addBotToProject(project.id, original.id, { createNew: true });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(store.projectRecord(project.id)?.archivedAt).toBeUndefined();
+    expect(store.projectInstances(project.id, false).map((bot) => bot.id)).toEqual([second.instance.id]);
+  });
+
   it("keeps the same original bot in two projects and a free chat with isolated state", () => {
     const store = new Store(selection);
     const dirA = tempDir("project-a");

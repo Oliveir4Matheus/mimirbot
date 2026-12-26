@@ -1130,9 +1130,9 @@ function NewProjectDialog({ onCreated, onClose }: { onCreated: (project: Project
         <button type="button" className="ui-button ui-button-sm" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>
         {step > 1 && <button type="button" className="ui-button ui-button-sm" onClick={back} disabled={busy}>{t("projects.back")}</button>}
         {step < 3 ? (
-          <button type="button" className="ui-button ui-button-sm ui-button-primary" onClick={next} disabled={busy}>{t("projects.next")}</button>
+          <button key="next" type="button" className="ui-button ui-button-sm ui-button-primary" onClick={next} disabled={busy}>{t("projects.next")}</button>
         ) : (
-          <button type="submit" className="ui-button ui-button-sm ui-button-primary" disabled={busy}><Plus size={13} />{t("projects.create")}</button>
+          <button key="create" type="button" className="ui-button ui-button-sm ui-button-primary" onClick={() => void submit()} disabled={busy}><Plus size={13} />{t("projects.create")}</button>
         )}
       </div>
     </div>

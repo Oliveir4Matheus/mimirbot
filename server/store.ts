@@ -1643,9 +1643,10 @@ export class Store {
   addBotToProject(projectId: string, sourceBotId: string, opts: { reuseInstanceId?: string; reuseArchived?: boolean; createNew?: boolean } = {}):
     | { ok: true; instance: BotRecord; reused: boolean }
     | { ok: false; reason: "project-not-found" | "builtin" | "source-not-found" | "already-member" | "needs-choice"; archivedInstances?: BotRecord[] } {
-    const project = this.projectRecord(projectId);
-    if (!project) return { ok: false, reason: "project-not-found" };
-    if (project.builtin) return { ok: false, reason: "builtin" };
+    const initial = this.projectRecord(projectId);
+    if (!initial) return { ok: false, reason: "project-not-found" };
+    if (initial.builtin) return { ok: false, reason: "builtin" };
+    const project = initial.archivedAt !== undefined ? this.restoreWorkspaceProject(projectId)! : initial;
     const source = this.bot(sourceBotId);
     if (!source || source.projectId) return { ok: false, reason: "source-not-found" };
     const memberships = this.bots.filter((bot) => bot.projectId === projectId && bot.sourceBotId === sourceBotId);
