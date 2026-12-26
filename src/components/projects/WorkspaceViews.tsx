@@ -19,6 +19,8 @@ import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { api, ApiError, useStore, type Bot, type Group, type Task } from "@/state/store";
 import { GENERAL_PROJECT_ID, type Project } from "../../../shared/projects";
+import type { OverviewPeriod, OverviewRoutineRun, OverviewTaskItem } from "../../../shared/project-overview";
+import { ProjectOverview } from "./ProjectOverview";
 
 type ProjectSection = "home" | "bots" | "rooms";
 type ViewTab = "bots" | "projects" | "conversations";
@@ -292,6 +294,7 @@ function Skeleton({ text }: { text: string }) {
 function ProjectHome({
   project, detail, members, chief, bots, rooms, workflows, routines, conversations, memory, overlapWarnings,
   onOpenBot, onOpenRoom, onOpenSection, onAddBot, onToggleArchive, onDelete, onViewConversations, onOpenConversation, onSetChief, onRemoveBot, onEditAgents,
+  onOpenTask, onOpenRoutines, onOpenRoutineRun, onOpenBotsManagement, onOpenUsage,
 }: {
   project: ProjectSummary;
   detail?: ProjectSummary;
@@ -315,8 +318,15 @@ function ProjectHome({
   onSetChief: (instanceId: string) => void;
   onRemoveBot: (member: Bot) => void;
   onEditAgents: () => void;
+  onOpenTask: (item: OverviewTaskItem) => void;
+  onOpenRoutines: () => void;
+  onOpenRoutineRun: (run: OverviewRoutineRun) => void;
+  onOpenBotsManagement: () => void;
+  onOpenUsage: () => void;
 }) {
   const free = Boolean(project.builtin);
+  const [tab, setTab] = useState<"overview" | "context">("overview");
+  const [period, setPeriod] = useState<OverviewPeriod>("last7Days");
   const cwdStatus = detail?.cwdStatus;
   const agentsText = detail?.agentsText ?? "";
   const projectConversations = conversations.filter((item) => item.projectId === project.id);
@@ -360,12 +370,44 @@ function ProjectHome({
           <button type="button" className="ui-button ui-button-sm" onClick={onToggleArchive}><ArchiveRestore size={13} />{t("projects.restoreProject")}</button>
         </div>
       )}
+      {!free && cwdStatus && !cwdStatus.ok && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-warning/20 bg-warning/10 px-6 py-2 text-[11.5px] text-warning">
+          <FolderOpen size={13} className="shrink-0" />{cwdStatus.message}
+        </div>
+      )}
       {overlapWarnings.map((warning) => (
         <div key={warning} className="flex shrink-0 items-center gap-2 border-b border-warning/20 bg-warning/10 px-6 py-2 text-[11.5px] text-warning">
           <FolderOpen size={13} className="shrink-0" />{warning}
         </div>
       ))}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div role="tablist" aria-label={t("projects.home.tabs")} className="flex shrink-0 items-center gap-6 border-b border-hairline/40 bg-panel px-6">
+        {(["overview", "context"] as const).map((option) => (
+          <button key={option} type="button" role="tab" id={`project-home-tab-${option}`} aria-selected={tab === option} aria-controls={`project-home-panel-${option}`}
+            onClick={() => setTab(option)}
+            className={cn(
+              "-mb-px border-b-2 px-0.5 py-2.5 text-[12.5px] font-medium outline-none transition-colors focus-visible:ring-1 focus-visible:ring-focus",
+              tab === option ? "border-accent text-accent-text" : "border-transparent text-ink-secondary hover:text-ink",
+            )}>
+            {option === "overview" ? t("projects.overview.tab") : free ? t("projects.contextTab.general") : t("projects.contextTab.project")}
+          </button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel" id={`project-home-panel-${tab}`} aria-labelledby={`project-home-tab-${tab}`}>
+        {tab === "overview" ? (
+          <ProjectOverview
+            project={project}
+            bots={bots}
+            period={period}
+            onPeriodChange={setPeriod}
+            onOpenBot={onOpenBot}
+            onOpenTask={onOpenTask}
+            onOpenRoutines={onOpenRoutines}
+            onOpenRoutineRun={onOpenRoutineRun}
+            onOpenBotsManagement={onOpenBotsManagement}
+            onViewConversations={onViewConversations}
+            onOpenUsage={onOpenUsage}
+          />
+        ) : (
         <div className="mx-auto flex w-full max-w-[980px] flex-col gap-6 px-6 py-6">
           {free ? (
             <>
@@ -476,6 +518,11 @@ function ProjectHome({
                         <code className="block break-all rounded-lg bg-inset px-2.5 py-1.5 font-mono text-[12px] text-ink">{project.cwd ?? t("projects.noDirectory")}</code>
                         {cwdStatus && !cwdStatus.ok && <p className="mt-2 text-[11.5px] leading-relaxed text-warning">{cwdStatus.message}</p>}
                         <p className="mt-2 text-[11.5px] leading-relaxed text-ink-secondary">{t("projects.workingDirectoryHint")}</p>
+                        {project.cwd && cwdStatus?.ok !== false && window.ogb?.revealInFolder && !window.ogb?.remoteClient?.active && (
+                          <button type="button" className="ui-button ui-button-sm mt-2.5" onClick={() => void window.ogb?.revealInFolder?.(project.cwd!)}>
+                            <FolderOpen size={13} />{t("projects.openDirectory")}
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -621,6 +668,7 @@ function ProjectHome({
             </div>
           </Section>
         </div>
+        )}
       </div>
     </main>
   );
@@ -1644,6 +1692,7 @@ export function WorkspaceViews({ rightPanel }: { rightPanel?: ReactNode } = {}) 
           <Skeleton text={t("projects.emptyProjects")} />
         ) : activeSection === "home" ? (
           <ProjectHome
+            key={activeProject.id}
             project={activeProject}
             detail={detail}
             members={allProjectMembers.filter((member) => activeProject.builtin || member.archivedAt === undefined)}
@@ -1666,6 +1715,30 @@ export function WorkspaceViews({ rightPanel }: { rightPanel?: ReactNode } = {}) 
             onSetChief={(instanceId) => void setProjectChief(instanceId)}
             onRemoveBot={(member) => setRemoveMember({ project: activeProject, member, successorId: activeProject.chiefInstanceId === member.id ? (projectMembers.find((candidate) => candidate.id !== member.id)?.id ?? "") : "" })}
             onEditAgents={() => setAgentsDraft({ project: activeProject, text: details[activeProject.id]?.agentsText ?? "" })}
+            onOpenTask={(item) => {
+              if (item.roomId) {
+                setActiveProjectId(activeProject.id);
+                setActiveSection("rooms");
+                setOpenRoomId(item.roomId);
+                setOpenProjectBotId(null);
+                dispatch({ type: "selectProjectItem", id: item.roomId });
+                const room = state.groups.find((candidate) => candidate.id === item.roomId);
+                if (room && room.threadId !== item.threadId) dispatch({ type: "switchGroupTask", groupId: room.id, threadId: item.threadId });
+              } else if (item.botId) {
+                openMemberChat(activeProject.id, item.botId, item.threadId);
+              }
+            }}
+            onOpenRoutines={() => dispatch({ type: "showRoutines", section: "logs", view: "list", ...(projectMembers.length === 1 ? { botId: projectMembers[0]!.id } : {}) })}
+            onOpenRoutineRun={(run) => dispatch({ type: "showRoutines", section: "schedule", view: "list", routineId: run.routineId, botId: run.botId })}
+            onOpenBotsManagement={() => {
+              setActiveProjectId(activeProject.id);
+              setActiveSection("bots");
+              setOpenProjectBotId(null);
+              setOpenRoomId(null);
+              setExpandedProjects((previous) => ({ ...previous, [activeProject.id]: true }));
+              writeUrl({ view: "projects", project: activeProject.id, section: "bots", bot: null, room: null });
+            }}
+            onOpenUsage={() => dispatch({ type: "showUsage" })}
           />
         ) : activeSection === "rooms" ? (
           selectedRoom ? (

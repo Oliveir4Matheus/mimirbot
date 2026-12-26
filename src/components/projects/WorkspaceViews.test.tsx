@@ -21,6 +21,42 @@ let root: Root;
 let dispatches: Action[] = [];
 const original = { bots: initialState.bots, groups: initialState.groups, projects: initialState.projects, activeView: initialState.activeView, selectedId: initialState.selectedId };
 const response = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
+const overviewSections = {
+  cost: {
+    totalUsd: 2.5, executionDurationMs: 3_600_000, timedTurns: 2, untimedTurns: 0, turns: 2, pricedTurns: 2, unpricedTurns: 0,
+    estimatedUsd: null, availability: "complete",
+    range: { fromDate: "2026-01-09", toDate: "2026-01-15", startInclusive: "2026-01-09T00:00:00.000Z", endExclusive: "2026-01-16T00:00:00.000Z" },
+    daily: [
+      { date: "2026-01-14", totalUsd: 1, availability: "complete", bots: [{ botId: "site-mira", botName: "Mira", costUsd: 1, availability: "complete" }] },
+      { date: "2026-01-15", totalUsd: 1.5, availability: "complete", bots: [{ botId: "site-mira", botName: "Mira", costUsd: 1.5, availability: "complete" }] },
+    ],
+    byBot: [{ botId: "site-mira", botName: "Mira", costUsd: 2.5, availability: "complete", turns: 2, pricedTurns: 2, unpricedTurns: 0, estimatedUsd: null, executionDurationMs: 3_600_000 }],
+  },
+  storage: {
+    totalBytes: 2_000_000_000, measuredAt: "2026-01-15T12:00:00.000Z", availability: "complete", measuring: false,
+    categories: [
+      { key: "workingDirectory", bytes: 1_000_000_000, availability: "complete" },
+      { key: "botWorkspaces", bytes: 500_000_000, availability: "complete" },
+      { key: "historyAndAttachments", bytes: 300_000_000, availability: "complete" },
+      { key: "memoryAndLogs", bytes: 200_000_000, availability: "complete" },
+    ],
+  },
+  tasks: {
+    inProgressCount: 1, blockedCount: 1, completedCount: 1, openCount: 3, availability: "complete",
+    recent: [
+      { threadId: "blocked-thread", title: "Blocked work", botId: "site-mira", botName: "Mira", status: "blocked", createdAt: 1, updatedAt: 3 },
+      { threadId: "done-thread", title: "Done work", botId: "site-mira", botName: "Mira", status: "completed", createdAt: 1, updatedAt: 2, completedAt: 2 },
+    ],
+  },
+  routines: {
+    runCount: 2, successCount: 1, failureCount: 1, otherTerminalCount: 0, successRate: 50, availability: "complete",
+    recent: [{ id: "run-1", routineId: "r1", routineName: "Brief", botId: "site-mira", botName: "Mira", status: "failed", scheduledFor: 1, finishedAt: 2, error: "boom" }],
+  },
+  bots: {
+    availability: "complete",
+    bots: [{ id: "site-mira", name: "Mira", title: "Designer", chief: true, activity: "idle", status: "idle", openTasks: 2, costUsd: 2.5, costAvailability: "complete" }],
+  },
+} as const;
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
@@ -46,6 +82,13 @@ beforeEach(() => {
       ],
       overlapWarnings: [],
     });
+    if (url.includes("/overview")) {
+      const parsed = new URL(url, "http://localhost");
+      const section = parsed.searchParams.get("section") as keyof typeof overviewSections | null;
+      const projectId = url.includes("/projects/general/") ? "general" : "site";
+      const base = { scope: projectId === "general" ? { kind: "general" } : { kind: "project", projectId }, period: parsed.searchParams.get("period") ?? "last7Days", timeZoneOffsetMinutes: 0, generatedAt: "2026-01-15T12:00:00.000Z" };
+      return response(section ? { ...base, [section]: overviewSections[section] } : { ...base, ...overviewSections });
+    }
     if (url === "/api/workflows") return response({ workflows: [] });
     if (url === "/api/routines") return response({ routines: [] });
     if (url.includes("/memory")) return response({ entries: [{ id: "m1", kind: "term", name: "Checklist", detail: "Release rules", status: "accepted" }] });
@@ -106,15 +149,42 @@ describe("projects workspace views", () => {
     expect(dispatches).toContainEqual({ type: "selectProjectItem", id: "room-site" });
   });
 
-  it("shows the project home with directory, AGENTS.md preview, chief and shared memory", async () => {
+  it("opens on Overview and preserves directory, AGENTS.md, chief and memory in the context tab", async () => {
     draw();
     const siteButton = [...host.querySelectorAll("button")].find((button) => button.textContent?.trim().startsWith("🖥️") && button.textContent?.includes("Site"));
     flushSync(() => siteButton!.click());
+    expect(host.querySelector('[role="tab"][aria-selected="true"][id^="project-home-tab-"]')?.textContent).toBe("Overview");
+    await vi.waitFor(() => expect(host.textContent).toContain("$2.50"));
+    expect(host.textContent).not.toContain("/tmp/site");
+    const contextTab = host.querySelector<HTMLButtonElement>("#project-home-tab-context");
+    expect(contextTab?.textContent).toBe("Project context");
+    flushSync(() => contextTab!.click());
     await vi.waitFor(() => expect(host.textContent).toContain("/tmp/site"));
     await vi.waitFor(() => expect(host.textContent).toContain("Checklist"));
     expect(host.textContent).toContain("Site");
     expect(host.textContent).toContain("AGENTS.md");
     expect(host.textContent).not.toMatch(/Instância/i);
+  });
+
+  it("shows the operational dashboard with KPIs, charts, tasks, routines and bots", async () => {
+    draw();
+    const siteButton = [...host.querySelectorAll("button")].find((button) => button.textContent?.trim().startsWith("🖥️") && button.textContent?.includes("Site"));
+    flushSync(() => siteButton!.click());
+    await vi.waitFor(() => expect(host.textContent).toContain("$2.50"));
+    expect(host.textContent).toContain("Spend on bots");
+    expect(host.textContent).toContain("2 GB");
+    expect(host.textContent).toContain("Bot spend");
+    expect(host.textContent).toContain("Blocked work");
+    expect(host.textContent).toContain("Routine runs");
+    expect(host.textContent).toContain("Project bots");
+    expect(host.textContent).toContain("Chief");
+    expect(host.textContent).toContain("2 open");
+    expect(host.textContent).toContain("50%");
+    const tabLabels = [...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
+    expect(tabLabels).not.toContain("Activity");
+    expect(tabLabels).not.toContain("Atividade");
+    expect(tabLabels).toEqual(expect.arrayContaining(["Overview", "Project context"]));
+    expect(host.querySelectorAll('button[aria-pressed]').length).toBeGreaterThanOrEqual(4);
   });
 
   it("shows only original bots in the Bots view and opens an original bot's latest free conversation", () => {

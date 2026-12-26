@@ -990,6 +990,32 @@ export function recallMemory(query: string, botId: string, limit = 12, mode: Sea
   return rows.map((row) => ({ file: row.path, at: row.mtime_ms, snippet: row.snippet.replace(/\s+/g, " ").trim() }));
 }
 
+/** Logical message JSON bytes and attachment-bearing rows attributed to the given threads. Shared database overhead is not
+ * attributed to any scope: only rows whose thread belongs to it are counted. */
+export function threadStorageFacts(threadIds: readonly string[]): { bytes: number; attachmentMessages: Message[] } {
+  const unique = [...new Set(threadIds)];
+  if (!unique.length) return { bytes: 0, attachmentMessages: [] };
+  const database = db();
+  const bytesStatement = database.prepare("SELECT COALESCE(SUM(length(CAST(json AS BLOB))), 0) AS bytes FROM messages WHERE thread_id = ?");
+  const attachmentStatement = database.prepare(
+    "SELECT json FROM messages WHERE thread_id = ? AND (instr(json, 'attachments') > 0 OR instr(json, '<attached-') > 0)",
+  );
+  let bytes = 0;
+  const attachmentMessages: Message[] = [];
+  for (const threadId of unique) {
+    const row = bytesStatement.get(threadId) as { bytes?: number } | undefined;
+    bytes += Number(row?.bytes ?? 0);
+    for (const candidate of attachmentStatement.all(threadId) as Array<{ json: string }>) {
+      try {
+        const message: unknown = JSON.parse(candidate.json);
+        if (message && typeof message === "object") attachmentMessages.push(message as Message);
+      } catch {
+      }
+    }
+  }
+  return { bytes, attachmentMessages };
+}
+
 /** Await before maintenance replaces the database or shutdown releases its lease. */
 export async function closeMessageSearch(): Promise<void> {
   const worker = searchWorker;
